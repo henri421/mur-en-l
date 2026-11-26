@@ -8,7 +8,7 @@
 import { avertissement2eGeneration, avertissementAnnexeLu } from 'aedificium-ui';
 import type { ElementNote, LigneResultat, NoteDeCalcul, VerificationNote } from 'aedificium-ui';
 import type { ResultatMur, VerifSection } from '../../src/mur';
-import type { Calcul } from './form';
+import type { Calcul, ResultatAffiche } from './form';
 import { coupe, projectionSvg, vuesDisponibles } from './dessin';
 import { phrase, textes } from './textes';
 import { blocEntrees, blocsCalcul, messageDErreur } from './vue';
@@ -42,7 +42,7 @@ function tauxArmatureMin(s: VerifSection): number {
   return s.As > 0 ? s.As_min / s.As : Infinity;
 }
 
-function verificationsDe(r: ResultatMur): VerificationNote[] {
+function verificationsDe(r: ResultatAffiche): VerificationNote[] {
   const t = textes();
   const clauses = t.vue.clauses;
   const g2 = r.generation === '2e';
@@ -80,6 +80,17 @@ function verificationsDe(r: ResultatMur): VerificationNote[] {
         verif(`${phrase(c.nom)} · ${nom} · ${t.note.tranchant}`, tranchant, s.tauxTranchant),
         verif(`${phrase(c.nom)} · ${nom} · ${t.note.armatureMin}`, armatureMin, tauxArmatureMin(s))
       );
+    }
+  }
+
+  if (r.global != null) {
+    for (const g of r.global) {
+      out.push({
+        nom: `${t.note.coefficientGlobal}, ${t.vue.noms[g.nom].toLowerCase()}`,
+        clause: 'F ≥ Fmin',
+        taux: g.taux,
+        ok: g.conforme,
+      });
     }
   }
 
@@ -126,7 +137,7 @@ function bloc(titre: string, lignes: LigneResultat[]): ElementNote {
 /** Note du calcul courant, sans verdict global. */
 export function noteDuCalcul(
   calcul: Calcul,
-  r: ResultatMur,
+  r: ResultatAffiche,
   cartouche: { projet: string; element: string; date: string }
 ): NoteDeCalcul {
   const t = textes();

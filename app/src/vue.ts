@@ -6,7 +6,7 @@
 import { type BlocResultat, libelleAnnexe, nombreAffiche, notationHtml, tauxAffiche, traduireSource } from 'aedificium-ui';
 import { alphaCcDe } from './annexe';
 import type { ResultatCombinaison, ResultatMur } from '../../src/mur';
-import type { Calcul } from './form';
+import type { Calcul, ResultatAffiche } from './form';
 import { phrase, textes } from './textes';
 
 /** Nombre affiche : les valeurs non finies passent par `tauxAffiche`. */
@@ -51,7 +51,7 @@ function tauxMin(x: { As_min: number; As: number }): number {
   return x.As_min > 0 ? Infinity : 0;
 }
 
-export function verdictsHtml(r: ResultatMur): string {
+export function verdictsHtml(r: ResultatAffiche): string {
   const t = textes().vue;
   const g2 = r.generation === '2e';
 
@@ -128,6 +128,26 @@ export function verdictsHtml(r: ResultatMur): string {
         `${sym('A_s,min')} = ${aff(v.As_min, 0)} ${t.unités.mm2}`,    });
   }).join('');
 
+  const global =
+    r.global == null
+      ? ''
+      : `<section class="groupe-verdicts" data-groupe="global">` +
+        `<h2>${t.groupes.global}</h2>` +
+        r.global
+          .map((g) => {
+            const depasse = g.taux > 1 ? ' depasse' : '';
+            return (
+              `<div class="verdict${depasse}" data-verification="global-${g.nom}">` +
+              `<h3>${t.noms[g.nom]}</h3>` +
+              `<div class="jauge"><i style="width:${largeur(g.taux)}%"></i></div>` +
+              `<span class="taux">${tauxAffiche(g.taux)}</span>` +
+              `<p>F = ${aff(g.F, 2)} ${g.taux > 1 ? '&lt;' : '≥'} Fmin = ${aff(g.Fmin, 2)}</p>` +
+              `</div>`
+            );
+          })
+          .join('') +
+        `<p class="note">${t.notes.global}</p></section>`;
+
   const alertes = r.avertissements
     .map((a) => `<p class="alerte">${notationHtml(phrase(a))}</p>`)
     .join('');
@@ -139,6 +159,7 @@ export function verdictsHtml(r: ResultatMur): string {
     `<h2>${t.groupes.sections}</h2>${sections}</section>` +
     `<section class="groupe-verdicts" data-groupe="dispositions">` +
     `<h2>${t.groupes.dispositions}</h2>${dispositions}</section>` +
+    global +
     alertes
   );
 }

@@ -10,11 +10,12 @@
 import { langueCourante, lireAnnexe, lireNombre, type AnnexeNationale } from 'aedificium-ui';
 import { normeEc2De, profilMurDe } from './annexe';
 import {
+  facteursGlobaux,
   profil2eRecommande,
   verifierMur,
   verifierMur2e,
 } from '../../src/index';
-import type { ResultatMur } from '../../src/index';
+import type { FacteurGlobal, ResultatMur, SeuilsGlobaux } from '../../src/index';
 import { textes } from './textes';
 
 export type Generation = '1re' | '2e';
@@ -39,6 +40,11 @@ export interface BandeSaisie {
 
 export interface Saisie {
   generation: Generation;
+  /** Coefficients globaux facultatifs, methode classique (lot G4). */
+  methodeClassique: boolean;
+  FminRenversement: string;
+  FminGlissement: string;
+  FminPortance: string;
   approche1: Approche1;
   /** Annexe nationale de la 1re generation (lot E). */
   annexe: AnnexeNationale;
@@ -79,6 +85,10 @@ export interface Saisie {
 export function saisieParDefaut(): Saisie {
   return {
     generation: '1re',
+    methodeClassique: false,
+    FminRenversement: '2',
+    FminGlissement: '1,5',
+    FminPortance: '2',
     approche1: 'DA1',
     annexe: 'recommande',
     approche2: 'a+b',
@@ -122,10 +132,16 @@ type Donnees2e = Parameters<typeof verifierMur2e>[0];
 export type Barres = Record<'voileArriere' | 'voileAvant' | 'semelleHaut' | 'semelleBas', ArmatureSaisie>;
 
 export type Calcul =
-  | { generation: '1re'; donnees: Donnees1re; barres: Barres; annexe: AnnexeNationale }
-  | { generation: '2e'; donnees: Donnees2e; barres: Barres };
+  | { generation: '1re'; donnees: Donnees1re; barres: Barres; annexe: AnnexeNationale; global: SeuilsGlobaux | null }
+  | { generation: '2e'; donnees: Donnees2e; barres: Barres; global: SeuilsGlobaux | null };
 
 export type Lecture = { ok: true; calcul: Calcul } | { ok: false; message: string };
+
+/** Resultat du noyau, avec les facteurs globaux quand la methode classique est active. */
+export type Resultat = ResultatMur & { global: FacteurGlobal[] | null };
+
+/** Ce que le rendu accepte : un resultat du noyau, avec ou sans facteurs globaux. */
+export type ResultatAffiche = ResultatMur & { global?: FacteurGlobal[] | null };
 
 /** Longueur d'acier par metre : pi d2 / 4 x 1000 / e. */
 export function aireParMetre(diametre: number, espacement: number): number {
@@ -154,6 +170,21 @@ function aireDe(a: ArmatureSaisie, libelle: string): number {
   const espacement = nb(a.espacement, nomEspacement);
   if (espacement <= 0) throw new Refus(textes().messages.positifAttendu(nomEspacement, a.espacement));
   return aireParMetre(diametre, espacement);
+}
+
+/** Les trois seuils globaux, lus seulement si la methode classique est active. */
+function seuilsGlobauxOu(s: Saisie): SeuilsGlobaux | null {
+  if (!s.methodeClassique) return null;
+  const seuil = (brut: string, libelle: string): number => {
+    const v = nb(brut, libelle);
+    if (v <= 0) throw new Refus(textes().messages.positifAttendu(libelle, brut));
+    return v;
+  };
+  return {
+    renversement: seuil(s.FminRenversement, champ('F requis, renversement', 'Required F, overturning')),
+    glissement: seuil(s.FminGlissement, champ('F requis, glissement', 'Required F, sliding')),
+    portance: seuil(s.FminPortance, champ('F requis, portance', 'Required F, bearing')),
+  };
 }
 
 /** Convertit la saisie ; refuse en nommant le premier champ illisible. */
@@ -219,6 +250,8 @@ export function lireSaisie(s: Saisie): Lecture {
       armatures,
     };
 
+    const global = seuilsGlobauxOu(s);
+
     if (generation === '1re') {
       return {
         ok: true,
@@ -227,6 +260,7 @@ export function lireSaisie(s: Saisie): Lecture {
           donnees: { ...communes, approche: s.approche1 as Donnees1re['approche'] },
           barres,
           annexe: lireAnnexe(s.annexe),
+          global,
         },
       };
     }
@@ -236,6 +270,7 @@ export function lireSaisie(s: Saisie): Lecture {
       calcul: {
         generation: '2e',
         barres,
+        global,
         donnees: {
           ...communes,
           approche: s.approche2 as Donnees2e['approche'],
@@ -252,10 +287,15 @@ export function lireSaisie(s: Saisie): Lecture {
   }
 }
 
-export function verifier(calcul: Calcul): ResultatMur {
-  return calcul.generation === '1re'
-    ? verifierMur(calcul.donnees, profilMurDe(calcul.annexe), normeEc2De(calcul.annexe))
-    : verifierMur2e(calcul.donnees, profil2eRecommande());
+export function verifier(calcul: Calcul): Resultat {
+  const r =
+    calcul.generation === '1re'
+      ? verifierMur(calcul.donnees, profilMurDe(calcul.annexe), normeEc2De(calcul.annexe))
+      : verifierMur2e(calcul.donnees, profil2eRecommande());
+  return {
+    ...r,
+    global: calcul.global === null ? null : facteursGlobaux(calcul.donnees, calcul.global),
+  };
 }
 
 const FORMAT = 'mur-en-l/1';
@@ -303,6 +343,10 @@ export function relire(contenu: string): Saisie {
 
   return {
     generation: choixOu(brut.generation, ['1re', '2e'] as const, d.generation),
+    methodeClassique: brut.methodeClassique === true,
+    FminRenversement: texteOu(brut.FminRenversement, d.FminRenversement),
+    FminGlissement: texteOu(brut.FminGlissement, d.FminGlissement),
+    FminPortance: texteOu(brut.FminPortance, d.FminPortance),
     approche1: choixOu(brut.approche1, ['DA1', 'DA2', 'DA3'] as const, d.approche1),
     annexe: lireAnnexe(brut.annexe),
     approche2: choixOu(brut.approche2, ['a+b', 'c', 'd'] as const, d.approche2),

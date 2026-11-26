@@ -269,6 +269,29 @@
           </fieldset>
 
           <fieldset>
+            <legend>Classical method</legend>
+            <label class="case">
+              <input type="checkbox" data-champ="methodeClassique" />
+              <span>Show global factors</span>
+            </label>
+            <label>
+              <span>Required F, overturning</span>
+              <input type="text" inputmode="decimal" data-champ="FminRenversement" />
+            </label>
+            <label>
+              <span>Required F, sliding</span>
+              <input type="text" inputmode="decimal" data-champ="FminGlissement" />
+            </label>
+            <label>
+              <span>Required F, bearing</span>
+              <input type="text" inputmode="decimal" data-champ="FminPortance" />
+            </label>
+            <p class="note">
+              Outside Eurocode. Usual values: 2; 1.5; 2.
+            </p>
+          </fieldset>
+
+          <fieldset>
             <legend>Out of scope</legend>
             <p class="note">
               This tool does not cover groundwater, the shear key, sloping ground, backfill

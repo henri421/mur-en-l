@@ -60,3 +60,29 @@ Exécutant arrêté par la limite de tours avec 20 tests en échec : terminé pa
 - **Décisions** : lien de manifeste retiré des pages, comme le gabarit (le plugin PWA l'injecte) ; liens vers le hub absolus.
 - **Douteux** : aucune compilation Vite ni test jsdom possible sur le poste : la première vérification complète est la CI du premier envoi.
 - **Tests** : banc local, tout passe (voir le résultat de la séance) ; la CI reste à constater.
+
+## Lot G4 — Coefficients de sécurité globaux
+
+### Fichiers modifiés
+- `app/src/form.ts` : `Saisie` (`methodeClassique`, `FminRenversement`, `FminGlissement`, `FminPortance`), valeurs par défaut, lecture des seuils (`seuilsGlobauxOu`), `global` dans les deux branches de `Calcul`, `Resultat` (`ResultatMur & { global: FacteurGlobal[] | null }`), `ResultatAffiche` (même type avec `global` facultatif), `verifier` (appel à `facteursGlobaux`), `relire`.
+- `app/src/vue.ts` : groupe `data-groupe="global"`, cartes `data-verification="global-<nom>"`, note de méthode ; signatures en `ResultatAffiche`.
+- `app/src/note.ts` : lignes de vérification des coefficients globaux ; signatures en `ResultatAffiche`.
+- `app/src/textes.ts` : `note.coefficientGlobal`, `vue.groupes.global`, `vue.notes.global`, en FR et EN.
+- `app/src/main.ts` : type `Resultat` importé de `form.ts` (liage inchangé : `data-champ` gérait déjà les cases à cocher).
+- `app/index.html`, `app/en/index.html` : fieldset « Méthode classique » / « Classical method », mêmes balises et attributs dans les deux langues.
+- `src/`, `tests/`, `vite.config.ts` et `package.json` non modifiés (vérifié par `git status` / `git diff`).
+
+### Décisions
+- `ResultatAffiche` (`global?`) est le type d'entrée de `verdictsHtml` et `noteDuCalcul` : les tests existants leur passent un `ResultatMur` brut, qui vaut alors « pas de coefficients globaux ». `verifier`, lui, renvoie toujours `Resultat` avec `global` explicite (tableau ou `null`).
+- Les seuils ne sont lus que si `methodeClassique` est actif ; un seuil illisible ou ≤ 0 est refusé en nommant le champ, comme les autres saisies.
+- La note de page affiche « Valeurs usuelles : 2 ; 1,5 ; 2. » au lieu de « 2,0 » : le test d'affichage (non modifiable) refuse le zéro inutile. Même choix en anglais.
+- Le lien `data-champ` de `main.ts` n'a pas été touché : les cases à cocher y étaient déjà gérées.
+
+### Points douteux
+- Écart assumé avec le texte littéral du PLAN (`2,0`) pour cause de test d'affichage.
+- `ResultatAffiche` est une concession aux tests d'acceptation, qui ne peuvent pas être modifiés ; sans elle, `tsc -p .` refuse les appels existants avec un `ResultatMur` brut.
+- En mode `saisie` de portance, `facteursGlobaux` omet la portance : le groupe affiché ne contient alors que renversement et glissement, comportement du noyau non contourné.
+
+### Statut des tests
+- `npx vitest run` : 11 fichiers réussis, 360 tests réussis, 0 échec.
+- `npx tsc --noEmit -p .` : 0 erreur.

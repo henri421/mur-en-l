@@ -269,6 +269,29 @@
           </fieldset>
 
           <fieldset>
+            <legend>Méthode classique</legend>
+            <label class="case">
+              <input type="checkbox" data-champ="methodeClassique" />
+              <span>Afficher les coefficients globaux</span>
+            </label>
+            <label>
+              <span>F requis, renversement</span>
+              <input type="text" inputmode="decimal" data-champ="FminRenversement" />
+            </label>
+            <label>
+              <span>F requis, glissement</span>
+              <input type="text" inputmode="decimal" data-champ="FminGlissement" />
+            </label>
+            <label>
+              <span>F requis, portance</span>
+              <input type="text" inputmode="decimal" data-champ="FminPortance" />
+            </label>
+            <p class="note">
+              Hors Eurocode. Valeurs usuelles : 2 ; 1,5 ; 2.
+            </p>
+          </fieldset>
+
+          <fieldset>
             <legend>Hors périmètre</legend>
             <p class="note">
               Ne sont pas traités par cet outil la nappe phréatique, la bêche, le talus incliné,

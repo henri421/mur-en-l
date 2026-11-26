@@ -23,8 +23,7 @@ import {
   type BarreFeuilles,
   type Json,
 } from 'aedificium-ui';
-import type { ResultatMur } from '../../src/index';
-import { lireSaisie, relire, saisieParDefaut, serialiser, verifier, type Calcul, type Saisie } from './form';
+import { lireSaisie, relire, saisieParDefaut, serialiser, verifier, type Calcul, type Resultat, type Saisie } from './form';
 import { baseSvg, coupe, phiDeLaVue, projectionSvg, vuesDisponibles } from './dessin';
 import { STYLES_TRACE } from './export';
 import { noteDuCalcul } from './note';
@@ -99,7 +98,7 @@ let barre: BarreFeuilles | null = null;
 
 interface Dernier {
   calcul: Calcul;
-  resultat: ResultatMur;
+  resultat: Resultat;
 }
 let dernier: Dernier | null = null;
 let vue = '';
@@ -233,7 +232,7 @@ function recalculer(): void {
     viderResultats();
     return;
   }
-  let resultat: ResultatMur;
+  let resultat: Resultat;
   try {
     resultat = verifier(lecture.calcul);
   } catch (e) {

@@ -27,6 +27,7 @@ const FR = {
     renversement: 'Renversement',
     glissement: 'Glissement',
     portance: 'Portance',
+    coefficientGlobal: 'Coefficient global',
     sections: 'Sections',
     glissementPortance: 'Glissement et portance',
     excentricite: 'Excentricité',
@@ -119,6 +120,10 @@ const FR = {
       externe: 'Stabilité externe',
       sections: 'Sections',
       dispositions: 'Dispositions',
+      global: 'Méthode classique : coefficients globaux (hors Eurocode)',
+    },
+    notes: {
+      global: 'F = résistant / moteur, valeurs caractéristiques, action variable favorable non comptée.',
     },
     noms: {
       renversement: 'Renversement',
@@ -195,6 +200,7 @@ const EN: Textes = {
     renversement: 'Overturning',
     glissement: 'Sliding',
     portance: 'Bearing',
+    coefficientGlobal: 'Global factor',
     sections: 'Sections',
     glissementPortance: 'Sliding and bearing',
     excentricite: 'Eccentricity',
@@ -287,6 +293,10 @@ const EN: Textes = {
       externe: 'External stability',
       sections: 'Sections',
       dispositions: 'Detailing',
+      global: 'Classical method: global factors (outside Eurocode)',
+    },
+    notes: {
+      global: 'F = resisting / driving, characteristic values, favourable variable action not counted.',
     },
     noms: {
       renversement: 'Overturning',
