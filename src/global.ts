@@ -1,0 +1,57 @@
+/**
+ * Coefficients de securite globaux, methode classique (hors Eurocode), lot G4.
+ *
+ * Le mur est recalcule avec le profil de 1re generation dont tous les coefficients
+ * partiels valent 1 : chaque taux devient moteur / resistant en valeurs caracteristiques,
+ * et F = 1 / taux. Renversement autour de l'arete du patin (M_stb / M_dst), glissement
+ * sur la base (R / H), portance sur B' (B' q_u / V, cas le plus charge). La portance
+ * saisie en q_Rd (valeur de calcul) n'a pas de F global : elle est omise.
+ */
+import { ec2Recommended } from 'section-uls';
+import { profilRecommande, type ProfilMur } from './profil';
+import { verifierMur, type DonneesMur, type DonneesMur2e } from './mur';
+
+export type NomGlobal = 'renversement' | 'glissement' | 'portance';
+
+export interface FacteurGlobal {
+  nom: NomGlobal;
+  F: number;
+  Fmin: number;
+  /** Fmin / F : au-dela de 1, le seuil n'est pas atteint. */
+  taux: number;
+  conforme: boolean;
+}
+
+export type SeuilsGlobaux = Record<NomGlobal, number>;
+
+/** Seuils usuels de la methode classique pour un mur en L. */
+export const SEUILS_CLASSIQUES: SeuilsGlobaux = { renversement: 2, glissement: 1.5, portance: 2 };
+
+/** Profil de 1re generation a coefficients partiels unitaires ; un coefficient nul (action variable favorable) reste nul. */
+export function profilUnitaire(): ProfilMur {
+  const un = (o: unknown): unknown =>
+    Array.isArray(o)
+      ? o.map(un)
+      : o !== null && typeof o === 'object'
+        ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'valeur' && typeof v === 'number' ? (v === 0 ? 0 : 1) : un(v)]))
+        : o;
+  return { ...(un(profilRecommande()) as ProfilMur), nom: 'coefficients unitaires (méthode classique)' };
+}
+
+export function facteursGlobaux(d: DonneesMur | DonneesMur2e, seuils: SeuilsGlobaux = SEUILS_CLASSIQUES): FacteurGlobal[] {
+  for (const nom of ['renversement', 'glissement', 'portance'] as const) {
+    if (!(seuils[nom] > 0)) throw new Error(`Le seuil global du ${nom} doit être strictement positif ; valeur saisie : ${seuils[nom]}.`);
+  }
+  const r = verifierMur({ ...d, approche: 'DA1' } as DonneesMur, profilUnitaire(), ec2Recommended());
+  const max = (f: (c: (typeof r.combinaisons)[number]) => number): number => Math.max(...r.combinaisons.map(f));
+  const brut: [NomGlobal, number][] = [
+    ['renversement', r.renversement.taux],
+    ['glissement', max((c) => c.glissement.taux)],
+  ];
+  if (d.fondation.portance.mode === 'annexeD') brut.push(['portance', max((c) => c.portance.taux)]);
+  return brut.map(([nom, t]) => {
+    const F = t > 0 ? 1 / t : Infinity;
+    const taux = seuils[nom] / F;
+    return { nom, F, Fmin: seuils[nom], taux, conforme: taux <= 1 };
+  });
+}

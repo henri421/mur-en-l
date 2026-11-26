@@ -44,3 +44,4 @@ export {
   type ResultatMur,
   type VerifSection,
 } from './mur';
+export { facteursGlobaux, profilUnitaire, SEUILS_CLASSIQUES, type FacteurGlobal, type NomGlobal, type SeuilsGlobaux } from './global';
