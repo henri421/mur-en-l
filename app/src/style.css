@@ -637,3 +637,10 @@ svg .legende { fill: var(--texte-faible); font-size: 11px; font-family: var(--sa
 .feuilles:empty {
   display: none;
 }
+
+/* Mecanismes de rupture. */
+svg .cercle-glissement { fill: none; stroke: #555; stroke-width: 1.5; stroke-dasharray: 6 4; }
+svg .centre-cercle { fill: #555; }
+svg .coin-actif, svg .coin-passif { stroke: var(--traction); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .mecanisme-portance polygon, svg .mecanisme-portance polyline, svg .mecanisme-portance line { fill: none; stroke: var(--compression, #2a6); stroke-width: 1.5; }
+svg .mecanisme-portance polygon { fill: rgba(60, 120, 200, 0.08); }

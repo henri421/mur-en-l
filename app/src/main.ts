@@ -24,7 +24,7 @@ import {
   type Json,
 } from 'aedificium-ui';
 import { lireSaisie, relire, saisieParDefaut, serialiser, verifier, type Calcul, type Resultat, type Saisie } from './form';
-import { baseSvg, coupe, phiDeLaVue, projectionSvg, vuesDisponibles } from './dessin';
+import { baseSvg, coupe, mecanismesSvg, phiDeLaVue, projectionSvg, vuesDisponibles } from './dessin';
 import { STYLES_TRACE } from './export';
 import { noteDuCalcul } from './note';
 import { textes } from './textes';
@@ -51,6 +51,7 @@ const zones = {
   coupe: exige<HTMLElement>('[data-role="coupe"]'),
   base: exige<HTMLElement>('[data-role="base"]'),
   projection: exige<HTMLElement>('[data-role="projection"]'),
+  mecanismes: exige<HTMLElement>('[data-role="mecanismes"]'),
   verdicts: exige<HTMLElement>('[data-role="verdicts"]'),
   volets: exige<HTMLElement>('[data-role="volets"]'),
 };
@@ -205,10 +206,12 @@ function renduDessin(): void {
     zones.coupe.innerHTML = '';
     zones.base.innerHTML = '';
     zones.projection.innerHTML = '';
+    zones.mecanismes.innerHTML = '';
     return;
   }
   zones.coupe.innerHTML = coupe(dernier.calcul, dernier.resultat, vue, optionsDessin());
   zones.base.innerHTML = baseSvg(dernier.resultat, vue);
+  zones.mecanismes.innerHTML = mecanismesSvg(dernier.calcul, dernier.resultat);
   zones.projection.innerHTML = projectionSvg(dernier.calcul, phiDeLaVue(dernier.resultat, vue));
 }
 

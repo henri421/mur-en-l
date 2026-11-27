@@ -616,3 +616,151 @@ export function projectionSvg(calcul: Calcul, phi: number): string {
   );
   return morceaux.join('');
 }
+
+/** Donnees de la fondation utiles au dessin des mecanismes. */
+type FondationDessin = {
+  phi?: number;
+  butee?: number;
+  portance?: { mode: string; D?: number; phi?: number };
+};
+
+/**
+ * Les mecanismes de rupture, a l'echelle : cercle de glissement de la
+ * combinaison gouvernante sous le terrain, mecanisme de Prandtl sous B' pour
+ * la combinaison la plus severe en portance, coin actif de Rankine derriere
+ * l'ecran virtuel et coin de butee devant le patin. Repere du noyau : origine
+ * a l'arete du patin, sous la semelle, y vers le haut.
+ */
+export function mecanismesSvg(calcul: Calcul, r: ResultatMur): string {
+  const g = calcul.donnees.geometrie;
+  const remblai = calcul.donnees.remblai as Calcul['donnees']['remblai'] & { phi?: number };
+  const fond = (calcul.donnees as { fondation?: FondationDessin }).fondation ?? {};
+  const RAD = Math.PI / 180;
+  const B = g.patin + g.eBas + g.talon;
+  const Ht = g.h + g.es;
+  const xDos = g.patin + g.eBas;
+  const tanBeta = Math.tan(Number(remblai.beta ?? 0) * RAD);
+  const D = fond.portance?.mode === 'annexeD' ? Math.max(0, Number(fond.portance.D ?? 0)) : g.es;
+  const ySurface = (xm: number): number => (xm < 0 ? D : xm <= xDos ? Math.max(D, g.es) : Ht + (xm - xDos) * tanBeta);
+
+  // Cercle gouvernant.
+  const gouv = r.stabilite && r.stabilite.length > 0 ? r.stabilite.reduce((a, s) => (s.taux > a.taux ? s : a)) : null;
+  const cercle = gouv && [gouv.cercle.xc, gouv.cercle.yc, gouv.cercle.R].every(Number.isFinite) ? gouv.cercle : null;
+
+  // Prandtl sous B', vers le patin, avec le phi' du sol d'assise.
+  const portant = r.combinaisons.length > 0 ? r.combinaisons.reduce((a, c) => (c.portance.taux > a.portance.taux ? c : a)) : null;
+  const Bp = portant && Number.isFinite(portant.portance.Bp) ? portant.portance.Bp : 0;
+  const phiF = Number(fond.portance?.phi ?? fond.phi ?? 0) * RAD;
+  let prandtl: { apex: [number, number]; spirale: [number, number][]; P: [number, number] } | null = null;
+  if (Bp > 0 && phiF > 0 && phiF < 60 * RAD) {
+    const alpha = Math.PI / 4 + phiF / 2;
+    const r0 = Bp / 2 / Math.cos(alpha);
+    const spirale: [number, number][] = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = (Math.PI / 2) * (i / 24);
+      const rr = r0 * Math.exp(t * Math.tan(phiF));
+      spirale.push([rr * Math.cos(-alpha - t), rr * Math.sin(-alpha - t)]);
+    }
+    const r1 = r0 * Math.exp((Math.PI / 2) * Math.tan(phiF));
+    prandtl = { apex: [Bp / 2, -(Bp / 2) * Math.tan(alpha)], spirale, P: [-2 * r1 * Math.cos(Math.PI / 4 - phiF / 2), 0] };
+  }
+
+  // Coin actif de Rankine depuis le pied de l'ecran virtuel, a 45 + phi'/2.
+  const phiR = Number(remblai.phi ?? 30) * RAD;
+  const tanA = Math.tan(Math.PI / 4 + phiR / 2);
+  let xActif = B + g.h / tanA;
+  for (let i = 0; i < 30; i++) xActif = B + (ySurface(xActif) - g.es) / tanA;
+  // Coin de butee devant le patin, a 45 - phi'/2.
+  const butee = Number(fond.butee ?? 0) > 0 && D > 0 ? D / Math.tan(Math.PI / 4 - (Number(fond.phi ?? 30) * RAD) / 2) : 0;
+
+  // Cadre : tout ce qui est dessine, borne a 3 hauteurs de part et d'autre.
+  let xMin = Math.min(-1, -butee - 0.5);
+  let xMax = Math.max(B, xActif) + 1;
+  let yMin = -1;
+  let yMax = Math.max(Ht, ySurface(xActif)) + 0.5;
+  if (prandtl) {
+    xMin = Math.min(xMin, prandtl.P[0] - 0.5);
+    for (const [, yy] of prandtl.spirale) yMin = Math.min(yMin, yy - 0.5);
+  }
+  if (cercle) {
+    xMin = Math.min(xMin, cercle.xc - cercle.R - 0.3);
+    xMax = Math.max(xMax, cercle.xc + cercle.R + 0.3);
+    yMin = Math.min(yMin, cercle.yc - cercle.R - 0.5);
+    yMax = Math.max(yMax, Math.min(cercle.yc + 0.6, 2.5 * Ht));
+  }
+  xMin = Math.max(xMin, -3 * Ht);
+  xMax = Math.min(xMax, B + 3 * Ht);
+  const marge = 24;
+  const echelle = Math.min((LARGEUR - 2 * marge) / Math.max(xMax - xMin, 0.1), 420 / Math.max(yMax - yMin, 0.1));
+  const hauteur = (yMax - yMin) * echelle + 2 * marge + 20;
+  const X = (xm: number): number => marge + (xm - xMin) * echelle;
+  const Y = (ym: number): number => marge + (yMax - ym) * echelle;
+  const pts = (l: [number, number][]): string => l.map(([a, b]) => `${attr(X(a))},${attr(Y(b))}`).join(' ');
+
+  // Contour du terrain (et des ouvrages), qui borne le cercle.
+  const contour: [number, number][] = [[xMin, D]];
+  if (D < g.es) contour.push([0, D], [0, g.es]);
+  contour.push([g.patin, Math.max(D, g.es)], [g.patin, Ht], [xDos, Ht], [xMax, ySurface(xMax)], [xMax, yMin], [xMin, yMin]);
+
+  const t = textes().mecanismes;
+  const m: string[] = [];
+  m.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LARGEUR} ${attr(hauteur)}" role="img" aria-label="${tx(t.titre)}">`,
+    DEFS,
+    `<clipPath id="ml-sous-terrain"><polygon points="${pts(contour)}"/></clipPath>`,
+    `<polygon class="terrain" points="${pts(contour)}"/>`,
+    `<polyline class="surface" fill="none" points="${pts(contour.slice(0, contour.length - 2))}"/>`,
+    `<rect class="semelle" x="${attr(X(0))}" y="${attr(Y(g.es))}" width="${attr(B * echelle)}" height="${attr(g.es * echelle)}"/>`,
+    `<polygon class="voile" points="${attr(X(g.patin))},${attr(Y(Ht))} ${attr(X(g.patin + g.eHaut))},${attr(Y(Ht))} ${attr(X(xDos))},${attr(Y(g.es))} ${attr(X(g.patin))},${attr(Y(g.es))}"/>`,
+    `<line class="ecran" x1="${attr(X(B))}" y1="${attr(Y(g.es))}" x2="${attr(X(B))}" y2="${attr(Y(ySurface(B)))}"/>`,
+  );
+
+  // Coin actif.
+  m.push(
+    `<line class="coin-actif" x1="${attr(X(B))}" y1="${attr(Y(g.es))}" x2="${attr(X(xActif))}" y2="${attr(Y(ySurface(xActif)))}"/>`,
+    `<text class="etiquette" x="${attr(X(xActif) + 4)}" y="${attr(Y(ySurface(xActif)) + 14)}">${tx(t.coinActif)}</text>`,
+  );
+  // Coin de butee.
+  if (butee > 0) {
+    m.push(
+      `<line class="coin-passif" x1="${attr(X(0))}" y1="${attr(Y(0))}" x2="${attr(X(-butee))}" y2="${attr(Y(D))}"/>`,
+      `<text class="etiquette" x="${attr(X(-butee) - 4)}" y="${attr(Y(D) - 6)}" text-anchor="end">${tx(t.butee)}</text>`,
+    );
+  }
+
+  // Glissement : effort horizontal de la combinaison la plus severe en portance.
+  if (portant && Number.isFinite(portant.portance.H) && portant.portance.H > 0) {
+    const yG = Y(0) + 12;
+    m.push(
+      `<line class="poussee" x1="${attr(X(B * 0.75))}" y1="${attr(yG)}" x2="${attr(X(B * 0.25))}" y2="${attr(yG)}" ${POINTE_TRACTION}/>`,
+      `<text class="force-traction" x="${attr(X(B * 0.75) + 4)}" y="${attr(yG + 4)}">${tx(`H_d = ${nb(portant.portance.H, 1)} kN`)}</text>`,
+    );
+  }
+
+  // Prandtl.
+  if (prandtl && portant) {
+    const O: [number, number] = [0, 0];
+    m.push(
+      `<g class="mecanisme-portance">` +
+        `<polygon points="${pts([O, [Bp, 0], prandtl.apex])}"/>` +
+        `<polyline fill="none" points="${pts(prandtl.spirale)}"/>` +
+        `<line x1="${attr(X(0))}" y1="${attr(Y(0))}" x2="${attr(X(prandtl.spirale[prandtl.spirale.length - 1][0]))}" y2="${attr(Y(prandtl.spirale[prandtl.spirale.length - 1][1]))}"/>` +
+        `<polyline fill="none" points="${pts([prandtl.spirale[prandtl.spirale.length - 1], prandtl.P, O])}"/>` +
+        `</g>`,
+      `<line class="meyer" x1="${attr(X(0))}" y1="${attr(Y(0) + 3)}" x2="${attr(X(Bp))}" y2="${attr(Y(0) + 3)}"/>`,
+      `<text class="etiquette" x="${attr(X(prandtl.apex[0]) + 8)}" y="${attr(Y(prandtl.apex[1]) + 4)}">${tx(`${t.portance} (${portant.nom}) : B' = ${nb(Bp, 2)} m ; ${nb(portant.portance.taux * 100, 0)} %`)}</text>`,
+    );
+  }
+
+  // Cercle de glissement, limite au terrain.
+  if (cercle && gouv) {
+    m.push(
+      `<circle class="cercle-glissement" clip-path="url(#ml-sous-terrain)" cx="${attr(X(cercle.xc))}" cy="${attr(Y(cercle.yc))}" r="${attr(cercle.R * echelle)}"/>`,
+      `<circle class="centre-cercle" cx="${attr(X(cercle.xc))}" cy="${attr(Y(cercle.yc))}" r="3"/>`,
+      `<text class="etiquette" x="${attr(X(cercle.xc) + 6)}" y="${attr(Y(cercle.yc) - 4)}">${tx(`${t.cercle} (${gouv.nom}) : ${nb(gouv.taux * 100, 0)} %`)}</text>`,
+    );
+  }
+
+  m.push(`<text class="legende" x="${marge}" y="${attr(hauteur - 6)}">${tx(t.legende)}</text>`, `</svg>`);
+  return m.join('');
+}

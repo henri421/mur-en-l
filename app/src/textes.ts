@@ -24,6 +24,14 @@ const FR = {
     noyauEpais: 'trait épais : noyau central',
     methodeCourante: 'Méthode courante : l’EN 1997 ne traite que la surcharge uniforme.',
   },
+  mecanismes: {
+    titre: 'Mécanismes de rupture',
+    coinActif: 'coin actif (45° + φ/2)',
+    butee: 'butée (45° − φ/2)',
+    portance: "portance, Prandtl sous B'",
+    cercle: 'cercle de glissement',
+    legende: "Échelle unique. Mécanismes des cas les plus sollicités ; le Prandtl est indicatif (φ' caractéristique).",
+  },
   note: {
     element: 'Mur en L',
     renversement: 'Renversement',
@@ -209,6 +217,14 @@ const EN: Textes = {
     pivot: 'pivot',
     noyauEpais: 'thick line: central core',
     methodeCourante: 'Common method: EN 1997 covers only uniform surcharge.',
+  },
+  mecanismes: {
+    titre: 'Failure mechanisms',
+    coinActif: 'active wedge (45° + φ/2)',
+    butee: 'passive wedge (45° − φ/2)',
+    portance: "bearing, Prandtl under B'",
+    cercle: 'slip circle',
+    legende: "True scale. Mechanisms of the most loaded cases; the Prandtl is indicative (characteristic φ').",
   },
   note: {
     element: 'L-shaped wall',
