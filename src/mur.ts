@@ -51,8 +51,9 @@ import {
 } from 'equilibre-statique';
 import { combinaisons, verifierProfil, type Approche, type Combinaison, type JeuActions, type ProfilMur } from './profil';
 import { combinaisons2e, verifierProfil2e, type Approche2e, type ClasseConsequences, type Profil2e } from './profil2e';
-import { coefficientPoussee, phiCalcul, portanceDrainee, portanceDrainee2e, pousseeActive, type Poussee, type ResultatPortance } from './sol';
+import { coefficientPoussee, kaRankineIncline, phiCalcul, portanceDrainee, portanceDrainee2e, pousseeActive, type Poussee, type ResultatPortance } from './sol';
 
+const RAD_PAR_DEG = Math.PI / 180;
 const MM_PAR_M = 1000;
 const LARGEUR_MM = 1000;
 const E_S = 200000;
@@ -87,6 +88,8 @@ export interface Remblai {
   charges?: ChargeBande[];
   /** Part de K_a dans le coefficient de pression, de 0 a 1, le reste en K_0. 1 par defaut. */
   partKa?: number;
+  /** Inclinaison du talus au-dessus du mur (degres), 0 par defaut. */
+  beta?: number;
 }
 
 /** Charge repartie sur une bande de la surface du remblai, parallele au mur. */
@@ -114,6 +117,8 @@ export interface Fondation {
    */
   deltaSurPhi: number;
   portance: PortanceSaisie;
+  /** Part de la butee de Rankine comptee devant le patin, de 0 a 1, 0 par defaut. */
+  butee?: number;
 }
 
 export interface Armatures {
@@ -268,6 +273,11 @@ function verifierDonnees(d: DonneesMur): void {
   positifOuNul(d.remblai.q, 'La surcharge', 'kPa');
   const partKa = d.remblai.partKa ?? 1;
   if (!(Number.isFinite(partKa) && partKa >= 0 && partKa <= 1)) throw new Error('La part de K_a doit être comprise entre 0 et 100 %.');
+  const beta = d.remblai.beta ?? 0;
+  if (!(Number.isFinite(beta) && beta >= 0)) throw new Error("L'inclinaison du talus doit être un nombre positif ou nul (°).");
+  if (beta > 0 && !(beta < d.remblai.phi)) throw new Error("L'inclinaison du talus doit être inférieure à l'angle de frottement du remblai (°).");
+  if (beta > 0 && (d.remblai.charges?.length ?? 0) > 0) throw new Error("Un talus incliné n'est pas admis avec des charges en bande : la projection par diffusion suppose un terre-plein horizontal (-).");
+  if (beta > 0 && partKa !== 1) throw new Error("Un talus incliné suppose la poussée active de Rankine : la part de K_a doit valoir 1 (-).");
   for (const c of d.remblai.charges ?? []) {
     positifOuNul(c.q, "L'intensité d'une charge en bande", 'kPa');
     positifOuNul(c.distance, "La distance d'une charge en bande", 'm');
@@ -288,6 +298,9 @@ function verifierDonnees(d: DonneesMur): void {
     positif(d.fondation.portance.gamma, 'Le poids volumique du sol de fondation', 'kN/m3');
     positifOuNul(d.fondation.portance.D, 'La hauteur de terre devant le patin', 'm');
   }
+  const butee = d.fondation.butee ?? 0;
+  if (!(Number.isFinite(butee) && butee >= 0 && butee <= 1)) throw new Error('La part de butée devant le patin doit être comprise entre 0 et 1 (-).');
+  if (butee > 0 && d.fondation.portance.mode === 'saisie') throw new Error("Une butée devant le patin suppose le mode annexe D de la portance (poids volumique et hauteur de terre du sol de fondation) (-).");
 }
 
 /** Poids et position (depuis l'arete du patin) de chaque bloc. */
@@ -295,6 +308,8 @@ function blocs(d: DonneesMur) {
   const { h, eHaut, eBas, es, patin, talon } = d.geometrie;
   const B = patin + eBas + talon;
   const gc = d.gammaBeton;
+  const beta = (d.remblai.beta ?? 0) * RAD_PAR_DEG;
+  const tanBeta = Math.tan(beta);
   // Le voile a fruit : une bande d'epaisseur eHaut contre le parement arriere,
   // et un triangle devant elle.
   const voileRect = { F: gc * eHaut * h, x: patin + eBas - eHaut / 2, z: es + h / 2 };
@@ -303,7 +318,13 @@ function blocs(d: DonneesMur) {
   const xTalon = patin + eBas + talon / 2;
   const terres = { F: d.remblai.gamma * talon * h, x: xTalon, z: es + h / 2 };
   const surcharge = { F: d.remblai.q * talon, x: xTalon, z: es + h };
-  return { B, Ht: h + es, voileRect, voileTri, semelle, terres, surcharge };
+  // Coin de terre entre le talus et le talon, centre a 2/3 de sa longueur.
+  const coin = {
+    F: 0.5 * d.remblai.gamma * talon * talon * tanBeta,
+    x: patin + eBas + (2 / 3) * talon,
+    z: es + h + (talon * tanBeta) / 3,
+  };
+  return { B, Ht: h + es, Hp: h + es + talon * tanBeta, voileRect, voileTri, semelle, terres, surcharge, coin };
 }
 
 /**
@@ -359,8 +380,51 @@ function profilPour(j: JeuActions): ProfilEquilibre {
   return { ...profilEquilibre(), equ: jeu, glissement: jeu, upl: jeu };
 }
 
+const CHARGE_VERTICALE_G = 'composante verticale de la poussée des terres';
+const CHARGE_VERTICALE_Q = 'composante verticale de la poussée de la surcharge';
+const CHARGE_COIN = 'coin de terre sur le talon';
+const CHARGE_BUTEE = 'butée devant le patin';
+
+/**
+ * Butee de Rankine devant le patin : butee x ½ Kp gamma_f D², avec
+ * Kp = tan²(45° + phi_f,d / 2) et phi_f,d = phiCalcul(phi du sol, gPhi du jeu).
+ * Rend la valeur caracteristique (kN/m), nulle sans butee.
+ */
+function buteeDevantPatin(d: DonneesMur, gPhi: number): number {
+  const part = d.fondation.butee ?? 0;
+  const p = d.fondation.portance;
+  if (part <= 0 || p.mode !== 'annexeD') return 0;
+  const phiF = phiCalcul(p.phi, gPhi);
+  const Kp = Math.tan(Math.PI / 4 + phiF / 2) ** 2;
+  return part * 0.5 * Kp * p.gamma * p.D * p.D;
+}
+
+/**
+ * Remplace le coefficient d'une ligne de renversement, en recalculant son moment
+ * de calcul. Sert aux composantes verticales de la poussee, qui doivent suivre le
+ * coefficient defavorable de leur composante horizontale au lieu du coefficient
+ * favorable que le moteur applique a un effort vertical.
+ */
+/** Poussee sur l'ecran virtuel pour un phi' donne (radians) : Rankine, talus compris. */
+function pousseeMur(d: DonneesMur, phi: number): Poussee {
+  const beta = (d.remblai.beta ?? 0) * RAD_PAR_DEG;
+  const K = beta > 0 ? kaRankineIncline(phi, beta) : coefficientPoussee(phi, d.remblai.partKa);
+  return pousseeActive(blocs(d).Hp, d.remblai.gamma, K, d.remblai.q, beta);
+}
+
+function coefficienter(r: Renversement, origine: string, gamma: number): Renversement {
+  if (!r.lignes.some((l) => l.elementaire.origine === origine)) return r;
+  const lignes = r.lignes.map((l) => (l.elementaire.origine === origine ? { ...l, gamma, Md: gamma * Math.abs(l.M) } : l));
+  const M_stb_d = lignes.filter((l) => l.role === 'stabilisant').reduce((s, l) => s + l.Md, 0);
+  return { ...r, lignes, M_stb_d, taux: M_stb_d > 0 ? r.M_dst_d / M_stb_d : Infinity };
+}
+
+function pondereVerticaux(r: Renversement, gG: number, gQ: number): Renversement {
+  return coefficienter(coefficienter(r, CHARGE_VERTICALE_G, gG), CHARGE_VERTICALE_Q, gQ);
+}
+
 /** Les actions du mur, au format du moteur d'equilibre. */
-function donneesEquilibre(d: DonneesMur, p: Poussee, mu: number, phi: number): DonneesEquilibre {
+function donneesEquilibre(d: DonneesMur, p: Poussee, mu: number, phi: number, buteePp = 0): DonneesEquilibre {
   const b = blocs(d);
   const ponctuelle = (id: string, nature: 'G' | 'Q', x: number, z: number, Fx: number, Fz: number): Charge => ({ type: 'ponctuelle', id, nature, x, z, Fx, Fz });
   const charges: Charge[] = [
@@ -368,13 +432,17 @@ function donneesEquilibre(d: DonneesMur, p: Poussee, mu: number, phi: number): D
     ponctuelle('semelle', 'G', b.semelle.x, b.semelle.z, 0, b.semelle.F),
     ponctuelle('terres sur le talon', 'G', b.terres.x, b.terres.z, 0, b.terres.F),
     // Vers le patin, donc vers -x.
-    ponctuelle('poussée des terres', 'G', b.B, b.Ht / 3, -p.P_G, 0),
+    ponctuelle('poussée des terres', 'G', b.B, p.H / 3, -p.P_G, 0),
   ];
+  if (p.P_Gv > 0) charges.push(ponctuelle(CHARGE_VERTICALE_G, 'G', b.B, p.H / 3, 0, p.P_Gv));
   if (b.voileTri.F > 0) charges.push(ponctuelle('fruit du voile', 'G', b.voileTri.x, b.voileTri.z, 0, b.voileTri.F));
   if (b.surcharge.F > 0) {
     charges.push(ponctuelle('surcharge sur le talon', 'Q', b.surcharge.x, b.surcharge.z, 0, b.surcharge.F));
-    charges.push(ponctuelle('poussée de la surcharge', 'Q', b.B, b.Ht / 2, -p.P_Q, 0));
+    charges.push(ponctuelle('poussée de la surcharge', 'Q', b.B, p.H / 2, -p.P_Q, 0));
+    if (p.P_Qv > 0) charges.push(ponctuelle(CHARGE_VERTICALE_Q, 'Q', b.B, p.H / 2, 0, p.P_Qv));
   }
+  if (b.coin.F > 0) charges.push(ponctuelle(CHARGE_COIN, 'G', b.coin.x, b.coin.z, 0, b.coin.F));
+  if (buteePp > 0 && d.fondation.portance.mode === 'annexeD') charges.push(ponctuelle(CHARGE_BUTEE, 'G', 0, d.fondation.portance.D / 3, buteePp, 0));
   for (const c of bandesSurTalon(d)) charges.push(ponctuelle(`bande ${c.indice + 1} sur le talon`, c.nature, c.x, b.Ht, 0, c.F));
   for (const c of pousseesBandes(d, p.Ka, phi)) charges.push(ponctuelle(`poussée de la bande ${c.indice + 1}`, c.nature, b.B, c.z, -c.P, 0));
   return { segments: [], charges, base: { xg: 0, xd: b.B, z: 0 }, mu, profondeur: 1 };
@@ -541,45 +609,55 @@ function calculerCombinaison(d: DonneesMur, c: Combinaison, ctx: ContexteSection
   const { h, es, eBas, patin, talon } = d.geometrie;
   const gamma = d.remblai.gamma;
   const q = d.remblai.q;
+  const beta = (d.remblai.beta ?? 0) * RAD_PAR_DEG;
   const phi_d = phiCalcul(d.remblai.phi, c.sol.gPhi.valeur);
-  const Ka = coefficientPoussee(phi_d, d.remblai.partKa);
-  const poussee = pousseeActive(b.Ht, gamma, Ka, q);
+  const Ka = beta > 0 ? kaRankineIncline(phi_d, beta) : coefficientPoussee(phi_d, d.remblai.partKa);
+  const poussee = pousseeActive(b.Hp, gamma, Ka, q, beta);
+  const KaVoile = beta > 0 ? Ka * Math.cos(beta) ** 2 : Ka;
+
+  // Poussee de calcul : toujours defavorable.
+  const gG = c.geotechnique.gG_dst.valeur;
+  const gQ = c.geotechnique.gQ_dst.valeur;
+  const facteur = (nature: 'G' | 'Q'): number => (nature === 'G' ? gG : gQ);
+  // Butee : permanente favorable. Pp_d s'ajoute a la resistance au glissement.
+  const buteePp = buteeDevantPatin(d, c.sol.gPhi.valeur);
+  const Pp_d = c.geotechnique.gG_stb.valeur * buteePp;
 
   // Glissement : moteur d'equilibre, EN 1997-1 §6.5.3(8) ou EN 1997-3 (5.16).
   // delta_d divise comme phi'.
   const tanDeltaD = regles.tanDeltaK(d) / c.sol.gPhi.valeur;
   const mu_d = tanDeltaD / c.resistance.gRh.valeur;
   const eq = verifierEquilibre(donneesEquilibre(d, poussee, mu_d, phi_d), profilPour(c.geotechnique));
-  const glissement = { H_d: eq.glissement.H_d, N_d: eq.glissement.N_d, R_d: eq.glissement.R_d, taux: eq.glissement.taux };
+  // Le moteur prend les verticales favorables ; les composantes verticales de la
+  // poussee suivent le coefficient defavorable de leur composante horizontale.
+  let N_d =
+    eq.glissement.N_d +
+    (gG - c.geotechnique.gG_stb.valeur) * poussee.P_Gv +
+    (gQ - c.geotechnique.gQ_stb.valeur) * poussee.P_Qv;
   // En DA3 le beton suit A1 et le moteur n'a qu'un jeu : on corrige son poids
   // favorable si le profil donne a A1 et A2 des gamma_G,stb differents.
   if (c.structure.gG_stb.valeur !== c.geotechnique.gG_stb.valeur) {
     const poidsBeton = b.voileRect.F + b.voileTri.F + b.semelle.F;
-    const N_d = glissement.N_d + (c.structure.gG_stb.valeur - c.geotechnique.gG_stb.valeur) * poidsBeton;
-    glissement.N_d = N_d;
-    glissement.R_d = Math.max(0, mu_d * N_d);
-    glissement.taux = glissement.R_d > 0 ? glissement.H_d / glissement.R_d : Infinity;
+    N_d += (c.structure.gG_stb.valeur - c.geotechnique.gG_stb.valeur) * poidsBeton;
   }
+  const R_d = Math.max(0, mu_d * N_d) + Pp_d;
+  const glissement = { H_d: eq.glissement.H_d, N_d, R_d, taux: R_d > 0 ? eq.glissement.H_d / R_d : Infinity };
 
-  // Poussee de calcul : toujours defavorable.
-  const gG = c.geotechnique.gG_dst.valeur;
-  const gQ = c.geotechnique.gQ_dst.valeur;
-  const facteur = (nature: 'G' | 'Q'): number => (nature === 'G' ? gG : gQ);
   const pb = pousseesBandes(d, Ka, phi_d);
   const H_d = gG * poussee.P_G + gQ * poussee.P_Q + pb.reduce((s, x) => s + facteur(x.nature) * x.P, 0);
-  const M_H = (gG * poussee.P_G * b.Ht) / 3 + (gQ * poussee.P_Q * b.Ht) / 2 + pb.reduce((s, x) => s + facteur(x.nature) * x.P * x.z, 0);
+  const M_H = (gG * poussee.P_G * poussee.H) / 3 + (gQ * poussee.P_Q * poussee.H) / 2 + pb.reduce((s, x) => s + facteur(x.nature) * x.P * x.z, 0);
 
   const pousseesCalcul: ResultatCombinaison['pousseesCalcul'] = [
-    { origine: 'poussée des terres', nature: 'G', F: gG * poussee.P_G, z: b.Ht / 3 },
-    ...(q > 0 ? [{ origine: 'poussée de la surcharge', nature: 'Q' as const, F: gQ * poussee.P_Q, z: b.Ht / 2 }] : []),
+    { origine: 'poussée des terres', nature: 'G', F: gG * poussee.P_G, z: poussee.H / 3 },
+    ...(q > 0 ? [{ origine: 'poussée de la surcharge', nature: 'Q' as const, F: gQ * poussee.P_Q, z: poussee.H / 2 }] : []),
     ...pb.map((x) => ({ origine: `poussée de la bande ${x.indice + 1}`, nature: x.nature, F: facteur(x.nature) * x.P, z: x.z })),
   ];
 
   const As = d.armatures;
 
   // Voile : console chargee par la poussee seule, N favorable.
-  const KaG = gG * Ka * gamma;
-  const KaQ = gQ * Ka * q;
+  const KaG = gG * KaVoile * gamma;
+  const KaQ = gQ * KaVoile * q;
   let M_v = (KaG * h ** 3) / 6 + (KaQ * h ** 2) / 2;
   let V_v = (KaG * h ** 2) / 2 + KaQ * h;
   // Le voile est l'ecran reel : la bande entiere se diffuse depuis son parement.
@@ -606,10 +684,17 @@ function calculerCombinaison(d: DonneesMur, c: Combinaison, ctx: ContexteSection
       const fq = surchargeSurTalon ? gQ : 0;
       const surTalon = bandesSurTalon(d).map((x) => ({ ...x, f: x.nature === 'G' ? fs : fq }));
       const beton = [b.voileRect, b.voileTri, b.semelle];
-      const V = fc * beton.reduce((s, x) => s + x.F, 0) + fs * b.terres.F + fq * b.surcharge.F + surTalon.reduce((s, x) => s + x.f * x.F, 0);
+      // Talus : coin de terre (permanent, comme les terres) et composantes verticales de la
+      // poussee en x = B (coefficient de leur composante horizontale). Butee : moment oppose.
+      const Pv_d = gG * poussee.P_Gv + gQ * poussee.P_Qv;
+      const V =
+        fc * beton.reduce((s, x) => s + x.F, 0) + fs * (b.terres.F + b.coin.F) + fq * b.surcharge.F + surTalon.reduce((s, x) => s + x.f * x.F, 0) + Pv_d;
       const M =
         fc * beton.reduce((s, x) => s + x.F * (milieu - x.x), 0) +
         fs * b.terres.F * (milieu - b.terres.x) +
+        fs * b.coin.F * (milieu - b.coin.x) +
+        Pv_d * (milieu - b.B) -
+        (d.fondation.portance.mode === 'annexeD' ? (Pp_d * d.fondation.portance.D) / 3 : 0) +
         fq * b.surcharge.F * (milieu - b.surcharge.x) +
         surTalon.reduce((s, x) => s + x.f * x.F * (milieu - x.x), 0) +
         M_H;
@@ -622,7 +707,7 @@ function calculerCombinaison(d: DonneesMur, c: Combinaison, ctx: ContexteSection
       const p = d.fondation.portance;
       if (Bp > 0) {
         if (p.mode === 'annexeD') {
-          sol = regles.portance(p, c, Bp, V, H_d);
+          sol = regles.portance(p, c, Bp, V, Math.max(0, H_d - Pp_d));
           R_d = (Bp * sol.q_u) / c.resistance.gRv.valeur;
         } else {
           R_d = Bp * p.qRd;
@@ -652,8 +737,10 @@ function calculerCombinaison(d: DonneesMur, c: Combinaison, ctx: ContexteSection
       // Talon : poids et terres moins reaction du sol, console au nu du voile.
       const wT = wC + fs * gamma * h + fq * q;
       const rt = integrerPression(pression, xh, b.B, xh, coupes);
-      const V_t = wT * talon + surTalon.reduce((s, x) => s + x.f * x.F, 0) - rt.F;
-      const M_t = (wT * talon * talon) / 2 + surTalon.reduce((s, x) => s + x.f * x.F * (x.x - xh), 0) - rt.M;
+      // Talus : coin de terre a son centre de gravite et composantes verticales en bout de talon.
+      const V_t = wT * talon + surTalon.reduce((s, x) => s + x.f * x.F, 0) + fs * b.coin.F + Pv_d - rt.F;
+      const M_t =
+        (wT * talon * talon) / 2 + surTalon.reduce((s, x) => s + x.f * x.F * (x.x - xh), 0) + fs * b.coin.F * (b.coin.x - xh) + Pv_d * (b.B - xh) - rt.M;
       talonV = pireSection(
         talonV,
         M_t >= 0
@@ -698,15 +785,14 @@ export function verifierMur(d: DonneesMur, profil: ProfilMur, norme: NormProfile
 
   // EQU : jeu propre, phi' divise par son gamma de A.2. Pas de portance ici.
   const phiE = phiCalcul(d.remblai.phi, profil.EQU.sol.gPhi.valeur);
-  const KaE = coefficientPoussee(phiE, d.remblai.partKa);
-  const pE = pousseeActive(b.Ht, d.remblai.gamma, KaE, d.remblai.q);
-  const eqE = verifierEquilibre(donneesEquilibre(d, pE, 0, phiE), profilPour(profil.EQU.actions));
-  const pivot = eqE.renversement[0];
+  const pE = pousseeMur(d, phiE);
+  const KaE = pE.Ka;
+  const eqE = verifierEquilibre(donneesEquilibre(d, pE, 0, phiE, buteeDevantPatin(d, profil.EQU.sol.gPhi.valeur)), profilPour(profil.EQU.actions));
+  const pivot = pondereVerticaux(eqE.renversement[0], profil.EQU.actions.gG_dst.valeur, profil.EQU.actions.gQ_dst.valeur);
 
   // Excentricite : toutes actions caracteristiques, surcharge comprise.
-  const KaK = coefficientPoussee(phiCalcul(d.remblai.phi, 1), d.remblai.partKa);
-  const pK = pousseeActive(b.Ht, d.remblai.gamma, KaK, d.remblai.q);
-  const eqK = verifierEquilibre(donneesEquilibre(d, pK, 0, phiCalcul(d.remblai.phi, 1)), profilPour(profil.EQU.actions)).excentricite;
+  const pK = pousseeMur(d, phiCalcul(d.remblai.phi, 1));
+  const eqK = verifierEquilibre(donneesEquilibre(d, pK, 0, phiCalcul(d.remblai.phi, 1), buteeDevantPatin(d, 1)), profilPour(profil.EQU.actions)).excentricite;
   if (!eqK) throw new Error('Aucun effort normal sur la base : vérifier les poids saisis.');
   const excentricite = { e: eqK.e, limite: b.B / 3, taux: eqK.e / (b.B / 3), noyauCentral: eqK.noyauCentral };
 
@@ -755,15 +841,15 @@ export function verifierMur2e(d: DonneesMur2e, profil: Profil2e): ResultatMur {
 
   // Basculement : phi' representatif, VC2(a) et VC2(b), le moins favorable.
   const phiRep = phiCalcul(d.remblai.phi, 1);
-  const Ka = coefficientPoussee(phiRep, d.remblai.partKa);
-  const pK = pousseeActive(b.Ht, d.remblai.gamma, Ka, d.remblai.q);
+  const pK = pousseeMur(m, phiRep);
+  const Ka = pK.Ka;
   const kF = profil.kF[d.consequences];
   const gQ = kF.valeur * profil.gQ.valeur;
   const vc2 = (cas: string, gG: number, gTerres: number) => {
     const source = 'EN 1990:2023, tableau A.1.8';
     const v = (valeur: number) => ({ valeur, source });
     const jeu: JeuActions = { gG_dst: v(gG), gG_stb: v(profil.gG_fav.valeur), gQ_dst: v(gQ), gQ_stb: v(0) };
-    const brut = verifierEquilibre(donneesEquilibre(m, pK, 0, phiRep), profilPour(jeu)).renversement[0];
+    const brut = pondereVerticaux(verifierEquilibre(donneesEquilibre(m, pK, 0, phiRep, buteeDevantPatin(m, 1)), profilPour(jeu)).renversement[0], gG, gQ);
     const lignes = brut.lignes.map((l) =>
       l.elementaire.origine.includes('terres sur le talon') && l.role === 'stabilisant' ? { ...l, gamma: gTerres, Md: gTerres * Math.abs(l.M) } : l,
     );
@@ -776,13 +862,15 @@ export function verifierMur2e(d: DonneesMur2e, profil: Profil2e): ResultatMur {
 
   // Excentricite, tableau 5.3 : permanentes seules, puis avec la variable.
   const milieu = b.B / 2;
-  const poids = [b.voileRect, b.voileTri, b.semelle, b.terres, ...bandesSurTalon(m).filter((x) => x.nature === 'G')];
+  const PpK = buteeDevantPatin(m, 1);
+  const poids = [b.voileRect, b.voileTri, b.semelle, b.terres, b.coin, { F: pK.P_Gv, x: b.B }, ...bandesSurTalon(m).filter((x) => x.nature === 'G')];
   const pb = pousseesBandes(m, Ka, phiRep);
   const momentBandes = (n: 'G' | 'Q') => pb.filter((x) => x.nature === n).reduce((s, x) => s + x.P * x.z, 0);
   const V0 = poids.reduce((s, x) => s + x.F, 0);
   const M0 = poids.reduce((s, x) => s + x.F * (milieu - x.x), 0);
-  const eG = (M0 + (pK.P_G * b.Ht) / 3 + momentBandes('G')) / V0;
-  const eGQ = eG + ((pK.P_Q * b.Ht) / 2 + momentBandes('Q')) / V0;
+  const momentButee = m.fondation.portance.mode === 'annexeD' ? (PpK * m.fondation.portance.D) / 3 : 0;
+  const eG = (M0 + (pK.P_G * pK.H) / 3 - momentButee + momentBandes('G')) / V0;
+  const eGQ = (M0 + (pK.P_G * pK.H) / 3 - momentButee + momentBandes('G') + (pK.P_Q * pK.H) / 2 + pK.P_Qv * (milieu - b.B) + momentBandes('Q')) / (V0 + pK.P_Qv);
   const tauxG = Math.abs(eG) / (b.B / 6);
   const tauxGQ = Math.abs(eGQ) / (b.B / 3);
   const excentricite =

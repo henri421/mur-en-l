@@ -86,3 +86,13 @@ Exécutant arrêté par la limite de tours avec 20 tests en échec : terminé pa
 ### Statut des tests
 - `npx vitest run` : 11 fichiers réussis, 360 tests réussis, 0 échec.
 - `npx tsc --noEmit -p .` : 0 erreur.
+
+## Lot G1a — remblai incliné et butée devant le patin (27/11/2026)
+- **Fichiers** : src/sol.ts (kaRankineIncline, Poussee.H, P_Gv, P_Qv), src/mur.ts (beta, butee, coin de talus, composantes verticales, butée).
+- **Déroulé** : claude-ds a fait le cœur des combinaisons, puis s'est arrêté (402, solde DeepSeek épuisé) ; Claude a fini l'EQU,
+  l'excentricité, la 2e génération, les cas de portance, le voile (K′ cos² β) et le talon (coin et composantes verticales).
+- **Décisions** : composantes verticales au coefficient de leur composante horizontale (source unique) ; butée = action permanente
+  favorable (γG,stb), dans le glissement, le renversement, le moment de la base et H de la portance (H_d − Pp_d).
+- **Points douteux** : le voile reçoit K′ cos² β sur sa hauteur réelle (approximation courante) ; un talus exclut les charges en bande
+  et la part de K0.
+- **Tests** : `npx vitest run` 366/366 ; `npx tsc --noEmit -p .` sans erreur.

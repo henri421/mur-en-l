@@ -41,6 +41,21 @@ export function kaRankine(phiRadians: number): number {
 }
 
 /**
+ * Coefficient de poussee active de Rankine pour un remblai incline de `beta` sur
+ * l'horizontale, ecran vertical sans frottement, la resultante etant parallele au
+ * talus :
+ * K' = (cos b - sqrt(cos² b - cos² phi)) / (cos b + sqrt(cos² b - cos² phi)).
+ *
+ * Pour beta = 0, on redonne exactement `kaRankine(phi)`. Les angles sont en radians.
+ */
+export function kaRankineIncline(phiRadians: number, betaRadians: number): number {
+  if (betaRadians === 0) return kaRankine(phiRadians);
+  const cb = Math.cos(betaRadians);
+  const racine = Math.sqrt(cb * cb - Math.cos(phiRadians) ** 2);
+  return (cb - racine) / (cb + racine);
+}
+
+/**
  * Coefficient de pression retenu : K = p K_a + (1 - p) K_0, avec K_0 = 1 - sin phi'
  * (sol normalement consolide, terre-plein horizontal). `partKa` = 1 pour la poussee
  * active, 0 pour le repos, entre les deux pour un mur qui se deplace peu.
@@ -52,18 +67,33 @@ export function coefficientPoussee(phiRadians: number, partKa = 1): number {
 export interface Poussee {
   /** Coefficient de pression retenu, K_a sauf si le mur est calcule plus pres du repos. */
   Ka: number;
-  /** Resultante des terres (kN/m), au tiers de la hauteur depuis la base. */
+  /** Hauteur de l'ecran virtuel (m) : h + es, allongee de talon tan beta pour un talus. */
+  H: number;
+  /** Composante horizontale des terres (kN/m), au tiers de la hauteur depuis la base. */
   P_G: number;
-  /** Resultante de la surcharge (kN/m), a mi-hauteur. */
+  /** Composante horizontale de la surcharge (kN/m), a mi-hauteur. */
   P_Q: number;
+  /** Composante verticale des terres (kN/m), vers le bas, en x = B. Nulle sans talus. */
+  P_Gv: number;
+  /** Composante verticale de la surcharge (kN/m), vers le bas, en x = B. Nulle sans talus. */
+  P_Qv: number;
 }
 
-/** Poussee sur un ecran vertical de hauteur H, remblai sans cohesion, sans nappe. */
-export function pousseeActive(H: number, gamma: number, Ka: number, q: number): Poussee {
+/**
+ * Poussee sur un ecran vertical de hauteur H, remblai sans cohesion, sans nappe.
+ * Avec un talus d'angle `beta` (radians), la resultante est parallele au talus :
+ * les composantes horizontales sont multipliees par cos² beta et les verticales
+ * (vers le bas) valent la resultante fois cos beta sin beta.
+ */
+export function pousseeActive(H: number, gamma: number, Ka: number, q: number, beta = 0): Poussee {
   positif(H, "La hauteur de l'écran", 'm');
   positif(gamma, 'Le poids volumique du remblai', 'kN/m3');
   positifOuNul(q, 'La surcharge', 'kPa');
-  return { Ka, P_G: 0.5 * Ka * gamma * H * H, P_Q: Ka * q * H };
+  const PG = 0.5 * Ka * gamma * H * H;
+  const PQ = Ka * q * H;
+  const cb = Math.cos(beta);
+  const sb = Math.sin(beta);
+  return { Ka, H, P_G: PG * cb * cb, P_Q: PQ * cb * cb, P_Gv: PG * cb * sb, P_Qv: PQ * cb * sb };
 }
 
 export interface DonneesPortance {
