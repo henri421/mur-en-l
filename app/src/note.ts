@@ -83,6 +83,18 @@ function verificationsDe(r: ResultatAffiche): VerificationNote[] {
     }
   }
 
+  if (r.stabilite != null) {
+    const clause = g2 ? clauses.stabilite2 : clauses.stabilite1;
+    for (const s of r.stabilite) {
+      out.push({
+        nom: `${t.note.stabilite}, ${phrase(s.nom)}`,
+        clause,
+        taux: s.taux,
+        ok: s.conforme,
+      });
+    }
+  }
+
   if (r.global != null) {
     for (const g of r.global) {
       out.push({
@@ -100,6 +112,7 @@ function verificationsDe(r: ResultatAffiche): VerificationNote[] {
 interface TextesNote {
   renversement: string;
   glissement: string;
+  stabilite: string;
   portance: string;
   sections: string;
   glissementPortance: string;

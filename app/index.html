@@ -150,6 +150,10 @@
               <span>Part de K<sub>a</sub> (%), le reste en K<sub>0</sub></span>
               <input type="text" inputmode="decimal" data-champ="partKa" />
             </label>
+            <label>
+              <span>Inclinaison du talus β (°)</span>
+              <input type="text" inputmode="decimal" data-champ="beta" />
+            </label>
           </fieldset>
 
           <fieldset>
@@ -217,6 +221,14 @@
                 <input type="text" inputmode="decimal" data-champ="qRd" />
               </label>
             </div>
+
+            <label>
+              <span>Butée devant le patin (%)</span>
+              <input type="text" inputmode="decimal" data-champ="butee" />
+            </label>
+            <p class="note">
+              Part de la butée de Rankine sur la hauteur D, 0 par défaut.
+            </p>
           </fieldset>
 
           <fieldset>
@@ -269,6 +281,39 @@
           </fieldset>
 
           <fieldset>
+            <legend>Stabilité générale</legend>
+            <label class="case">
+              <input type="checkbox" data-champ="stabilite" />
+              <span>Vérifier la stabilité générale (cercle de Bishop)</span>
+            </label>
+            <label>
+              <span>Mode de recherche du cercle</span>
+              <select data-champ="modeCercle">
+                <option value="recherche">Recherche du cercle critique</option>
+                <option value="impose">Cercle imposé</option>
+              </select>
+            </label>
+            <div class="groupe">
+              <label>
+                <span>Abscisse du centre x<sub>c</sub> (m)</span>
+                <input type="text" inputmode="decimal" data-champ="xc" />
+              </label>
+              <label>
+                <span>Ordonnée du centre y<sub>c</sub> (m)</span>
+                <input type="text" inputmode="decimal" data-champ="yc" />
+              </label>
+              <label>
+                <span>Rayon R (m)</span>
+                <input type="text" inputmode="decimal" data-champ="R" />
+              </label>
+            </div>
+            <p class="note">
+              Repère : x depuis l’arête du patin, y = 0 sous la semelle. Calcul plus lent en
+              recherche du cercle critique.
+            </p>
+          </fieldset>
+
+          <fieldset>
             <legend>Méthode classique</legend>
             <label class="case">
               <input type="checkbox" data-champ="methodeClassique" />
@@ -294,9 +339,8 @@
           <fieldset>
             <legend>Hors périmètre</legend>
             <p class="note">
-              Ne sont pas traités par cet outil la nappe phréatique, la bêche, le talus incliné,
-              la cohésion du remblai, la butée devant le patin, le calcul non drainé, les états de
-              service (fissuration) et la stabilité générale du site.
+              Ne sont pas traités par cet outil la nappe phréatique, la bêche, la cohésion du
+              remblai, le calcul non drainé et les états de service (fissuration).
             </p>
           </fieldset>
 

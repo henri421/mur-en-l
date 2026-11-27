@@ -150,6 +150,10 @@
               <span>Share of K<sub>a</sub> (%), the rest in K<sub>0</sub></span>
               <input type="text" inputmode="decimal" data-champ="partKa" />
             </label>
+            <label>
+              <span>Slope inclination β (°)</span>
+              <input type="text" inputmode="decimal" data-champ="beta" />
+            </label>
           </fieldset>
 
           <fieldset>
@@ -217,6 +221,14 @@
                 <input type="text" inputmode="decimal" data-champ="qRd" />
               </label>
             </div>
+
+            <label>
+              <span>Passive resistance in front of the toe (%)</span>
+              <input type="text" inputmode="decimal" data-champ="butee" />
+            </label>
+            <p class="note">
+              Share of the Rankine passive resistance over depth D, 0 by default.
+            </p>
           </fieldset>
 
           <fieldset>
@@ -269,6 +281,39 @@
           </fieldset>
 
           <fieldset>
+            <legend>Overall stability</legend>
+            <label class="case">
+              <input type="checkbox" data-champ="stabilite" />
+              <span>Check overall stability (Bishop circle)</span>
+            </label>
+            <label>
+              <span>Circle search mode</span>
+              <select data-champ="modeCercle">
+                <option value="recherche">Critical circle search</option>
+                <option value="impose">Imposed circle</option>
+              </select>
+            </label>
+            <div class="groupe">
+              <label>
+                <span>Centre abscissa x<sub>c</sub> (m)</span>
+                <input type="text" inputmode="decimal" data-champ="xc" />
+              </label>
+              <label>
+                <span>Centre ordinate y<sub>c</sub> (m)</span>
+                <input type="text" inputmode="decimal" data-champ="yc" />
+              </label>
+              <label>
+                <span>Radius R (m)</span>
+                <input type="text" inputmode="decimal" data-champ="R" />
+              </label>
+            </div>
+            <p class="note">
+              Reference: x from the toe edge, y = 0 under the base slab. Slower when searching
+              for the critical circle.
+            </p>
+          </fieldset>
+
+          <fieldset>
             <legend>Classical method</legend>
             <label class="case">
               <input type="checkbox" data-champ="methodeClassique" />
@@ -294,9 +339,8 @@
           <fieldset>
             <legend>Out of scope</legend>
             <p class="note">
-              This tool does not cover groundwater, the shear key, sloping ground, backfill
-              cohesion, passive resistance in front of the toe, undrained analysis, serviceability
-              states (cracking) and overall site stability.
+              This tool does not cover groundwater, the shear key, backfill cohesion, undrained
+              analysis and serviceability states (cracking).
             </p>
           </fieldset>
 

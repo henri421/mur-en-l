@@ -96,3 +96,30 @@ Exécutant arrêté par la limite de tours avec 20 tests en échec : terminé pa
 - **Points douteux** : le voile reçoit K′ cos² β sur sa hauteur réelle (approximation courante) ; un talus exclut les charges en bande
   et la part de K0.
 - **Tests** : `npx vitest run` 366/366 ; `npx tsc --noEmit -p .` sans erreur.
+
+## Lot G1c — interface du talus, de la butée et de la stabilité générale (27/11/2026)
+
+### Fichiers modifiés
+- `app/src/form.ts` : `ModeCercle`, champs `beta`, `butee`, `stabilite`, `modeCercle`, `xc`, `yc`, `R` dans `Saisie` et `saisieParDefaut`, lecture dans `lireSaisie` (refus d'un pourcentage hors 0–100, du cercle imposé illisible), `relire`. `remblai.beta`, `fondation.butee` et `stabilite` ne sont posés que s'ils diffèrent du défaut.
+- `app/src/textes.ts` : `messages.pourcentageAttendu`, `note.stabilite`, `vue.entrees.beta/butee/modeCercle/cercleRecherche/cercleImpose/cercleGeometrie`, `vue.groupes.stabilite`, `vue.notes.stabilite`, `vue.clauses.stabilite1/stabilite2`, en FR et EN.
+- `app/src/vue.ts` : groupe `data-groupe="stabilite"` (une carte `data-verification="stabilite"` par combinaison), lignes d'entrée β, butée et cercle ; le groupe des coefficients globaux continue d'afficher `stabilite` sans changement.
+- `app/src/note.ts` : une ligne de vérification par combinaison de stabilité (`note.stabilite` + nom de combinaison), clause 1re/2e génération.
+- `app/src/dessin.ts` : `beta` dans le type structurel `Calcul.remblai` ; ligne de talus `class="talus"` quand β > 0 ; cercle de la combinaison gouvernante `class="cercle-glissement"` en pointillés, limité au cadre par un `clipPath`, ignoré si une coordonnée n'est pas finie.
+- `app/index.html`, `app/en/index.html` : champs β, butée, et fieldset « Stabilité générale » / « Overall stability » (case, mode de cercle, x_c, y_c, R) ; mentions devenues fausses retirées de « Hors périmètre » / « Out of scope ».
+- `src/`, `tests/`, `package.json`, `vite.config.ts` non modifiés (vérifié par `git status` et `git diff --stat -- tests src`).
+
+### Décisions
+- Les trois réglages sont ajoutés à l'objet `communes` de `lireSaisie`, donc communs aux deux générations, sans duplication.
+- La butée est saisie en pourcentage et convertie en fraction (`/100`) ; le noyau garde son domaine [0, 1] et son refus si la portance n'est pas en annexe D.
+- Le seuil de stabilité reste celui du noyau (1,5) : aucun champ `FminStabilite` ajouté.
+- Dessin : origine du cercle du noyau (x depuis l'arête du patin, y = 0 sous la semelle, y vers le haut) projetée en `(x0 + xc·échelle, yBas − yc·échelle)`, rayon `R·échelle`.
+- Le talus est tracé depuis l'arrière du voile jusqu'à l'écran virtuel ; la pente est bornée pour que l'extrémité reste dans le cadre.
+
+### Points douteux
+- Le talus est dessiné par-dessus la ligne de surface horizontale existante : les deux traits coexistent quand β > 0 (choix visuel, sans incidence sur les calculs).
+- Le cercle affiché est celui de la combinaison de taux maximal ; en l'absence de combinaison exploitable ou de coordonnées finies, il n'est pas tracé.
+- Les champs x_c, y_c, R restent affichés en mode « recherche » ; ils sont simplement ignorés, comme les champs des autres modes.
+
+### Statut des tests
+- `npx vitest run` : 14 fichiers réussis, 378 tests réussis, 0 échec.
+- `npx tsc --noEmit -p .` : 0 erreur.

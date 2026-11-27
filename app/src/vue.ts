@@ -128,6 +128,27 @@ export function verdictsHtml(r: ResultatAffiche): string {
         `${sym('A_s,min')} = ${aff(v.As_min, 0)} ${t.unités.mm2}`,    });
   }).join('');
 
+  const stabilite =
+    r.stabilite == null
+      ? ''
+      : `<section class="groupe-verdicts" data-groupe="stabilite">` +
+        `<h2>${t.groupes.stabilite}</h2>` +
+        r.stabilite
+          .map((s) => {
+            const depasse = s.taux > 1 ? ' depasse' : '';
+            return (
+              `<div class="verdict${depasse}" data-verification="stabilite">` +
+              `<h3>${t.noms.stabilite} · ${phrase(s.nom)} <span class="clause">${g2 ? t.clauses.stabilite2 : t.clauses.stabilite1}</span></h3>` +
+              `<div class="jauge"><i style="width:${largeur(s.taux)}%"></i></div>` +
+              `<span class="taux">${tauxAffiche(s.taux)}</span>` +
+              `<p>F = ${aff(s.F, 2)}, cercle (${sym('x_c')} ; ${sym('y_c')}) = ` +
+              `(${aff(s.cercle.xc, 2)} ; ${aff(s.cercle.yc, 2)}) ${t.unités.m}, ${sym('R')} = ${aff(s.cercle.R, 2)} ${t.unités.m}</p>` +
+              `</div>`
+            );
+          })
+          .join('') +
+        `<p class="note">${t.notes.stabilite}</p></section>`;
+
   const global =
     r.global == null
       ? ''
@@ -159,6 +180,7 @@ export function verdictsHtml(r: ResultatAffiche): string {
     `<h2>${t.groupes.sections}</h2>${sections}</section>` +
     `<section class="groupe-verdicts" data-groupe="dispositions">` +
     `<h2>${t.groupes.dispositions}</h2>${dispositions}</section>` +
+    stabilite +
     global +
     alertes
   );
@@ -308,6 +330,7 @@ export function blocEntrees(calcul: Calcul): BlocResultat {
   ligne("phi'", e.remblaiPhi, `${aff(remblai.phi, 1)} °`);
   ligne('q', e.surcharge, `${aff(remblai.q, 1)} kPa`);
   ligne('K_a', e.partKa, `${aff((remblai.partKa ?? 1) * 100, 0)} %`);
+  if (remblai.beta !== undefined && remblai.beta !== 0) ligne('β', e.beta, `${aff(remblai.beta, 1)} °`);
   (remblai.charges ?? []).forEach((ch, i) => {
     ligne(e.symboleBande(i + 1), e.bande(i + 1), e.valeurBande(ch.nature, aff(ch.q, 1), aff(ch.distance, 2), aff(ch.largeur, 2)));
   });
@@ -322,6 +345,22 @@ export function blocEntrees(calcul: Calcul): BlocResultat {
     ligne('D', e.portanceD, `${aff(portance.D, 3)} m`);
   } else {
     ligne('q_Rd', e.qRd, `${aff(portance.qRd, 1)} kPa`);
+  }
+  if (fondation.butee !== undefined && fondation.butee !== 0) {
+    ligne('butée', e.butee, `${aff(fondation.butee * 100, 0)} %`);
+  }
+
+  const stabilite = d.stabilite;
+  if (stabilite !== undefined) {
+    ligne('cercle', e.modeCercle, stabilite.cercle === null ? e.cercleRecherche : e.cercleImpose);
+    if (stabilite.cercle !== null) {
+      const c = stabilite.cercle;
+      ligne(
+        'x_c',
+        e.cercleGeometrie,
+        `x_c = ${aff(c.xc, 2)} m ; y_c = ${aff(c.yc, 2)} m ; R = ${aff(c.R, 2)} m`,
+      );
+    }
   }
 
   ligne('f_ck', e.fck, `${aff(d.armatures.fck, 1)} MPa`);

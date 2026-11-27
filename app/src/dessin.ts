@@ -36,6 +36,7 @@ export type Calcul = {
     };
     remblai: {
       q: number;
+      beta?: number;
       charges?: readonly Bande[];
     };
     fondation?: { portance?: { mode: string; D?: number } };
@@ -198,13 +199,15 @@ export function coupe(calcul: Calcul, r: ResultatMur, vue: string, options: Opti
   morceaux.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LARGEUR} ${attr(hauteur)}" role="img" aria-label="${tx('Coupe du mur en L')}">`,
     DEFS,
+    `<clipPath id="ml-cadre-coupe"><rect x="0" y="0" width="${LARGEUR}" height="${attr(hauteur)}"/></clipPath>`,
   );
 
   // Remblai derriere le voile, sol devant le patin sur D, assise sous la base.
   const D = Math.min(Math.max(0, Number(calcul.donnees.fondation?.portance?.D ?? 0)) || 0, Ht);
   morceaux.push(
     `<rect class="terrain" x="${attr(x(g.patin))}" y="${attr(ySol)}" width="${attr(xDroite - x(g.patin))}" height="${attr(yBas - ySol)}"/>`,
-    `<line class="surface" x1="${attr(x(g.patin))}" y1="${attr(ySol)}" x2="${attr(xDroite)}" y2="${attr(ySol)}"/>`,
+    // Avec un talus, la surface horizontale s'arrete au dos du voile : le talus prend la suite.
+    `<line class="surface" x1="${attr(x(g.patin))}" y1="${attr(ySol)}" x2="${attr(Number(remblai.beta ?? 0) > 0 ? x(g.patin + g.eBas) : xDroite)}" y2="${attr(ySol)}"/>`,
     `<rect fill="url(#ml-sol)" x="${attr(x0 - 40)}" y="${attr(yBas)}" width="${attr(xDroite - x0 + 40)}" height="9"/>`,
   );
   if (D > 0) {
@@ -212,6 +215,21 @@ export function coupe(calcul: Calcul, r: ResultatMur, vue: string, options: Opti
       `<rect class="terrain" x="${attr(x0 - 40)}" y="${attr(yBas - D * echelle)}" width="${attr(x(g.patin) - x0 + 40)}" height="${attr(D * echelle)}"/>`,
       `<line class="surface" x1="${attr(x0 - 40)}" y1="${attr(yBas - D * echelle)}" x2="${attr(x(g.patin))}" y2="${attr(yBas - D * echelle)}"/>`,
     );
+  }
+
+  // Talus incline au-dessus du talon, jusqu'a l'ecran virtuel.
+  const betaDeg = Number(remblai.beta ?? 0);
+  if (Number.isFinite(betaDeg) && betaDeg > 0) {
+    const tanB = Math.tan((betaDeg * Math.PI) / 180);
+    if (Number.isFinite(tanB)) {
+      const xTalus = x(g.patin + g.eBas);
+      const yFin = Math.max(8, ySol - tanB * (xDroite - xTalus));
+      const xFin = xTalus + (ySol - yFin) / tanB;
+      morceaux.push(
+        `<polygon class="terrain" points="${attr(xTalus)},${attr(ySol)} ${attr(xFin)},${attr(yFin)} ${attr(xDroite)},${attr(yFin)} ${attr(xDroite)},${attr(ySol)}"/>`,
+        `<line class="talus" x1="${attr(xTalus)}" y1="${attr(ySol)}" x2="${attr(xFin)}" y2="${attr(yFin)}"/>`,
+      );
+    }
   }
 
   // Voile et semelle.
@@ -315,6 +333,19 @@ export function coupe(calcul: Calcul, r: ResultatMur, vue: string, options: Opti
         : `<text class="force-compression" x="${attr(xP + 6)}" y="${attr(yDebut + 12)}">${tx(`${nom} = ${nb(l.gamma * l.F, 1)} kN`)}</text>`,
     );
     if (!dansVoile && !dansSemelle) empile++;
+  }
+
+  // Cercle de glissement de la combinaison gouvernante, limite au cadre.
+  if (r.stabilite != null && r.stabilite.length > 0) {
+    const gouv = r.stabilite.reduce((a, s) => (s.taux > a.taux ? s : a));
+    const c = gouv.cercle;
+    if (Number.isFinite(c.xc) && Number.isFinite(c.yc) && Number.isFinite(c.R)) {
+      morceaux.push(
+        `<circle class="cercle-glissement" clip-path="url(#ml-cadre-coupe)" ` +
+          `cx="${attr(x0 + c.xc * echelle)}" cy="${attr(yBas - c.yc * echelle)}" ` +
+          `r="${attr(c.R * echelle)}" fill="none" stroke="#555" stroke-width="1.5" stroke-dasharray="6 4"/>`,
+      );
+    }
   }
 
   // Pivot du renversement : l'arete du patin.

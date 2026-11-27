@@ -23,6 +23,7 @@ export type Approche1 = 'DA1' | 'DA2' | 'DA3';
 export type Approche2 = 'a+b' | 'c' | 'd';
 export type ClasseConsequences = 'CC1' | 'CC2' | 'CC3';
 export type ModePortance = 'annexeD' | 'saisie';
+export type ModeCercle = 'recherche' | 'impose';
 
 /** Armature saisie en barres : diametre et espacement, convertis par `aireParMetre`. */
 export interface ArmatureSaisie {
@@ -65,6 +66,8 @@ export interface Saisie {
   q: string;
   /** Part de K_a en %, le reste en K_0. */
   partKa: string;
+  /** Inclinaison du talus (degres), 0 pour un terre-plein horizontal. */
+  beta: string;
   bandes: BandeSaisie[];
   phiBase: string;
   deltaSurPhi: string;
@@ -73,6 +76,14 @@ export interface Saisie {
   c: string;
   gammaBase: string;
   D: string;
+  /** Part de la butee de Rankine devant le patin (%), 0 pour l'ignorer. */
+  butee: string;
+  /** Stabilite generale par cercle de Bishop. */
+  stabilite: boolean;
+  modeCercle: ModeCercle;
+  xc: string;
+  yc: string;
+  R: string;
   fck: string;
   fyk: string;
   a: string;
@@ -107,6 +118,7 @@ export function saisieParDefaut(): Saisie {
     phi: '30',
     q: '10',
     partKa: '100',
+    beta: '0',
     bandes: [],
     phiBase: '30',
     deltaSurPhi: '1',
@@ -115,6 +127,12 @@ export function saisieParDefaut(): Saisie {
     c: '0',
     gammaBase: '19',
     D: '0,8',
+    butee: '0',
+    stabilite: false,
+    modeCercle: 'recherche',
+    xc: '',
+    yc: '',
+    R: '',
     fck: '30',
     fyk: '500',
     a: '50',
@@ -206,6 +224,9 @@ export function lireSaisie(s: Saisie): Lecture {
     const phi = nb(s.phi, "φ'_k");
     const q = nb(s.q, 'q');
     const partKa = nb(s.partKa, 'K_a') / 100;
+    const beta = nb(s.beta, champ('inclinaison du talus β', 'slope inclination β'));
+    const butee = nb(s.butee, champ('butée devant le patin', 'passive resistance in front of the toe'));
+    if (butee < 0 || butee > 100) throw new Refus(textes().messages.pourcentageAttendu(champ('butée devant le patin', 'passive resistance in front of the toe'), s.butee));
     const charges = s.bandes.map((b, i) => {
       const nom = champ(`bande ${i + 1}`, `strip ${i + 1}`);
       return {
@@ -228,7 +249,25 @@ export function lireSaisie(s: Saisie): Lecture {
             gamma: nb(s.gammaBase, champ("γ du sol d'assise", 'γ of the bearing soil')),
             D: nb(s.D, 'D'),
           };
-    const fondation = { phi: phiBase, deltaSurPhi, portance };
+    const fondation = {
+      phi: phiBase,
+      deltaSurPhi,
+      portance,
+      ...(butee !== 0 ? { butee: butee / 100 } : {}),
+    };
+
+    const stabilite =
+      s.stabilite === true
+        ? s.modeCercle === 'impose'
+          ? {
+              cercle: {
+                xc: nb(s.xc, 'x_c'),
+                yc: nb(s.yc, 'y_c'),
+                R: nb(s.R, 'R'),
+              },
+            }
+          : { cercle: null }
+        : null;
 
     const armatures = {
       fck: nb(s.fck, 'f_ck'),
@@ -245,9 +284,10 @@ export function lireSaisie(s: Saisie): Lecture {
     const communes = {
       geometrie,
       gammaBeton,
-      remblai: { gamma, phi, q, partKa, charges },
+      remblai: { gamma, phi, q, partKa, charges, ...(beta !== 0 ? { beta } : {}) },
       fondation,
       armatures,
+      ...(stabilite === null ? {} : { stabilite }),
     };
 
     const global = seuilsGlobauxOu(s);
@@ -365,6 +405,7 @@ export function relire(contenu: string): Saisie {
     phi: texteOu(brut.phi, d.phi),
     q: texteOu(brut.q, d.q),
     partKa: texteOu(brut.partKa, d.partKa),
+    beta: texteOu(brut.beta, d.beta),
     bandes,
     phiBase: texteOu(brut.phiBase, d.phiBase),
     deltaSurPhi: texteOu(brut.deltaSurPhi, d.deltaSurPhi),
@@ -373,6 +414,12 @@ export function relire(contenu: string): Saisie {
     c: texteOu(brut.c, d.c),
     gammaBase: texteOu(brut.gammaBase, d.gammaBase),
     D: texteOu(brut.D, d.D),
+    butee: texteOu(brut.butee, d.butee),
+    stabilite: brut.stabilite === true,
+    modeCercle: choixOu(brut.modeCercle, ['recherche', 'impose'] as const, d.modeCercle),
+    xc: texteOu(brut.xc, d.xc),
+    yc: texteOu(brut.yc, d.yc),
+    R: texteOu(brut.R, d.R),
     fck: texteOu(brut.fck, d.fck),
     fyk: texteOu(brut.fyk, d.fyk),
     a: texteOu(brut.a, d.a),
