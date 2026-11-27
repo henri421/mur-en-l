@@ -51,6 +51,8 @@ import {
 } from 'equilibre-statique';
 import { combinaisons, verifierProfil, type Approche, type Combinaison, type JeuActions, type ProfilMur } from './profil';
 import { combinaisons2e, verifierProfil2e, type Approche2e, type ClasseConsequences, type Profil2e } from './profil2e';
+import { combinaisonsStabilite1g, combinaisonsStabilite2g, profil1g, profil2g, type Cercle } from 'sol-ec7';
+import { stabiliteCombinaison, type ResultatStabiliteMur } from './stabilite';
 import { coefficientPoussee, kaRankineIncline, phiCalcul, portanceDrainee, portanceDrainee2e, pousseeActive, type Poussee, type ResultatPortance } from './sol';
 
 const RAD_PAR_DEG = Math.PI / 180;
@@ -142,6 +144,8 @@ export interface DonneesMur {
   fondation: Fondation;
   armatures: Armatures;
   approche: Approche;
+  /** Stabilite generale (lot G1b) : absente, non calculee ; cercle null, recherche du cercle critique. */
+  stabilite?: { cercle: Cercle | null };
 }
 
 export interface DonneesMur2e extends Omit<DonneesMur, 'approche'> {
@@ -243,6 +247,8 @@ export interface ResultatMur {
   /** Taux le plus eleve par nature de constat. */
   tauxExterne: number;
   tauxSections: number;
+  /** Stabilite generale par combinaison (lot G1b) ; null si elle n'est pas demandee. */
+  stabilite: ResultatStabiliteMur[] | null;
   tauxDispositions: number;
   verdict: 'conforme' | 'non-conforme';
   motif: string;
@@ -802,7 +808,10 @@ export function verifierMur(d: DonneesMur, profil: ProfilMur, norme: NormProfile
   if (!excentricite.noyauCentral) avertissements.push('Résultante caractéristique hors du noyau central (e > B/6) : base partiellement décomprimée.');
   if (d.remblai.charges?.length) avertissements.push(AVERTISSEMENT_BANDES);
 
-  return conclure('1re', b, { Ka: KaE, phi_d: (phiE * 180) / Math.PI, poussee: pE, pivot, taux: pivot.taux }, excentricite, res, avertissements);
+  const r = conclure('1re', b, { Ka: KaE, phi_d: (phiE * 180) / Math.PI, poussee: pE, pivot, taux: pivot.taux }, excentricite, res, avertissements);
+  if (!d.stabilite) return r;
+  const cercle = d.stabilite.cercle;
+  return { ...r, stabilite: combinaisonsStabilite1g(d.approche, profil1g()).map((cb) => stabiliteCombinaison(d, cb, cercle)) };
 }
 
 /**
@@ -895,7 +904,10 @@ export function verifierMur2e(d: DonneesMur2e, profil: Profil2e): ResultatMur {
   if (!d.dimensionsControlees) avertissements.push('Largeur de calcul de la portance réduite de 0,1 m (EN 1997-3 §5.6.3).');
   if (d.remblai.charges?.length) avertissements.push(AVERTISSEMENT_BANDES);
 
-  return conclure('2e', b, { Ka, phi_d: d.remblai.phi, poussee: pK, pivot: renv.pivot, taux: renv.pivot.taux, cas: renv.cas }, excentricite, res, avertissements);
+  const r = conclure('2e', b, { Ka, phi_d: d.remblai.phi, poussee: pK, pivot: renv.pivot, taux: renv.pivot.taux, cas: renv.cas }, excentricite, res, avertissements);
+  if (!d.stabilite) return r;
+  const cercle = d.stabilite.cercle;
+  return { ...r, stabilite: combinaisonsStabilite2g(d.consequences, profil2g()).map((cb) => stabiliteCombinaison(m, cb, cercle)) };
 }
 
 /** Les taux par nature de constat, et le verdict. */
@@ -946,5 +958,6 @@ function conclure(
     verdict: ok ? 'conforme' : 'non-conforme',
     motif: `${ok ? 'Vérifications satisfaites' : 'Vérifications non satisfaites'} : taux maximal ${nombreAffiche(tMax)} (${nom}).`,
     avertissements,
+    stabilite: null,
   };
 }
