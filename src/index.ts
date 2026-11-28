@@ -44,4 +44,25 @@ export {
   type ResultatMur,
   type VerifSection,
 } from './mur';
-export { facteursGlobaux, profilUnitaire, SEUILS_CLASSIQUES, type FacteurGlobal, type NomGlobal, type SeuilsGlobaux } from './global';
+export { facteursGlobaux, facteursGlobauxPoids, profilUnitaire, SEUILS_CLASSIQUES, type FacteurGlobal, type NomGlobal, type SeuilsGlobaux } from './global';
+export {
+  analyserContour,
+  contourTrapeze,
+  verifierJoints,
+  verifierMurPoids,
+  verifierMurPoids2e,
+  type CasBasePoids,
+  type CombinaisonPoids,
+  type DonneesMurPoids,
+  type DonneesMurPoids2e,
+  type FormeTrapeze,
+  type GeometriePoids,
+  type JointPoids,
+  type JointsPoids,
+  type LigneMoment,
+  type PointMur,
+  type PousseePoids,
+  type RemblaiPoids,
+  type RenversementPoids,
+  type ResultatMurPoids,
+} from './poids';

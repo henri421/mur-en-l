@@ -12,6 +12,7 @@ import { profilRecommande, type ProfilMur } from './profil';
 import { combinaisonsStabilite1g, profil1g, type CombinaisonStabilite } from 'sol-ec7';
 import { verifierMur, type DonneesMur, type DonneesMur2e } from './mur';
 import { stabiliteCombinaison } from './stabilite';
+import { verifierMurPoids, type DonneesMurPoids, type DonneesMurPoids2e } from './poids';
 
 export type NomGlobal = 'renversement' | 'glissement' | 'portance' | 'stabilite';
 
@@ -73,4 +74,26 @@ export function facteursGlobaux(d: DonneesMur | DonneesMur2e, seuils: SeuilsGlob
     facteurs.push({ nom: 'stabilite', F, Fmin: seuilStabilite, taux: seuilStabilite / F, conforme: seuilStabilite / F <= 1 });
   }
   return facteurs;
+}
+
+/**
+ * Coefficients globaux du mur poids (lot G2) : meme principe, profil unitaire. Renversement
+ * M_stb / M_dst autour du pied, glissement R / H, portance B' q_u / V (cas le plus charge).
+ */
+export function facteursGlobauxPoids(d: DonneesMurPoids | DonneesMurPoids2e, seuils: SeuilsGlobaux = SEUILS_CLASSIQUES): FacteurGlobal[] {
+  for (const nom of ['renversement', 'glissement', 'portance'] as const) {
+    if (!(seuils[nom] > 0)) throw new Error(`Le seuil global du ${nom} doit être strictement positif ; valeur saisie : ${seuils[nom]}.`);
+  }
+  const r = verifierMurPoids({ ...d, approche: 'DA1' } as DonneesMurPoids, profilUnitaire());
+  const max = (f: (c: (typeof r.combinaisons)[number]) => number): number => Math.max(...r.combinaisons.map(f));
+  const brut: [NomGlobal, number][] = [
+    ['renversement', r.renversement.taux],
+    ['glissement', max((c) => c.glissement.taux)],
+  ];
+  if (d.fondation.portance.mode === 'annexeD') brut.push(['portance', max((c) => c.portance.taux)]);
+  return brut.map(([nom, t]) => {
+    const F = t > 0 ? 1 / t : Infinity;
+    const taux = seuils[nom as 'renversement'] / F;
+    return { nom, F, Fmin: seuils[nom as 'renversement'], taux, conforme: taux <= 1 };
+  });
 }
