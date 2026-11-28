@@ -7,7 +7,7 @@
  * sur la base (R / H), portance sur B' (B' q_u / V, cas le plus charge). La portance
  * saisie en q_Rd (valeur de calcul) n'a pas de F global : elle est omise.
  */
-import { ec2Recommended } from 'section-uls';
+import { ec2Recommended } from 'beton-ec2';
 import { profilRecommande, type ProfilMur } from './profil';
 import { combinaisonsStabilite1g, profil1g, type CombinaisonStabilite } from 'sol-ec7';
 import { verifierMur, type DonneesMur, type DonneesMur2e } from './mur';

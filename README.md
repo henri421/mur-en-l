@@ -20,7 +20,7 @@ Page publiée : <https://henri421.github.io/mur-en-l/> (en anglais : `/en/`).
 - **1ʳᵉ génération** : DA1 (par défaut), DA2, DA3 et EQU pour le renversement.
 - **2ᵉ génération** : approches (a) + (b), (c) et (d), classes de conséquences CC1 à CC3.
 - **Sections** : flexion, tranchant et armature minimale du voile, du patin et du talon, par les
-  moteurs de `section-uls` et avec les efforts de chaque combinaison.
+  moteurs de `beton-ec2` et avec les efforts de chaque combinaison.
 - **Charges** : surcharge uniforme et plusieurs charges en bande de largeur finie, permanentes ou
   variables.
 - **Dessins** : coupe avec poussées, poids, cotes et bras de levier, contrainte sous la semelle,
@@ -61,7 +61,7 @@ Mur poids : terre-plein irrégulier et charges en bande, stabilité générale.
 ## Origine des moteurs
 
 Ce dépôt appelle quatre paquets de la suite : `equilibre-statique` (renversement, glissement,
-quatre cas sur la base), `section-uls` (sections), `sol-ec7` (coefficients de poussée et de butée,
+quatre cas sur la base), `beton-ec2` (sections), `sol-ec7` (coefficients de poussée et de butée,
 Coulomb, Bishop) et `aedificium-ui` (interface et note). Le module
 de sol est écrit ici, dans `src/sol.ts`.
 

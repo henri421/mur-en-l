@@ -561,5 +561,5 @@ export const phrase = traducteur(EXACTES, [
   // Erreurs de donnees.
   [/^(.+) doit être un nombre strictement positif \((.+)\)\.$/, (_m, nom: string, u: string) => `${nomEn(nom)} must be a strictly positive number (${unite(u)}).`],
   [/^(.+) doit être un nombre positif ou nul \((.+)\)\.$/, (_m, nom: string, u: string) => `${nomEn(nom)} must be a non-negative number (${unite(u)}).`],
-  [/^(.+) : équilibre de la section introuvable \(section-uls\)\.$/, (_m, nom: string) => `${nomEn(nom)}: section equilibrium not found (section-uls).`],
+  [/^(.+) : équilibre de la section introuvable \(section-uls\)\.$/, (_m, nom: string) => `${nomEn(nom)}: section equilibrium not found (beton-ec2).`],
 ]);

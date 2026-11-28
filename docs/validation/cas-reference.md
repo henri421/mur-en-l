@@ -65,7 +65,7 @@ q' = 19 × 0,80 = 15,2 kPa ; R/A' = 15,2 × 18,401 × 0,27765 + ½ × 19 × 1,87
 | Talon | 48,261 | 49,224 | 195,5 | 166,41 | 527,1 |
 
 Pour le talon, la flexion gouverne dans le cas « verticales inf » et le tranchant dans le cas
-« verticales sup, surcharge sur le talon ». Le logiciel calcule M_Rd avec le diagramme de `section-uls`
+« verticales sup, surcharge sur le talon ». Le logiciel calcule M_Rd avec le diagramme de `beton-ec2` (ex-`section-uls`)
 (parabole-rectangle) ; les tests acceptent 2 % d'écart avec le bloc rectangulaire.
 
 ## 2e génération (EN 1997-1:2024, EN 1997-3:2025, EN 1990:2023, EN 1992-1-1:2023)

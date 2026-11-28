@@ -7,7 +7,7 @@
  * n'a pas ete lue.
  */
 import { valeurLu, type AnnexeNationale } from 'aedificium-ui';
-import { ec2Recommended, type NormProfile } from 'section-uls';
+import { ec2Recommended, type NormProfile } from 'beton-ec2';
 import { profilRecommande, type ProfilMur, type ValeurSourcee } from '../../src/index';
 
 /** Clause de l'annexe A citee par une source recommandee (« tableau A.3 »). */

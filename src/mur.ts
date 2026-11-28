@@ -34,12 +34,15 @@ import {
   createSteel,
   ec2Recommended,
   fctmDepuisFck,
+  minimumFlexuralArea2004,
+  minimumFlexuralArea2023,
   rectangularSection,
   shearWithoutLinks,
+  shearWithoutLinks2023,
   verifyUniaxial,
   type NormProfile,
   type Section,
-} from 'section-uls';
+} from 'beton-ec2';
 import {
   profilRecommande as profilEquilibre,
   verifierEquilibre,
@@ -59,10 +62,8 @@ const RAD_PAR_DEG = Math.PI / 180;
 const MM_PAR_M = 1000;
 const LARGEUR_MM = 1000;
 const E_S = 200000;
-const N_PAR_KN = 1000;
 
-/** Coefficients de l'EN 1992-1-1:2023 : gamma_V (4.3.3), k_tc (5.1.6, mise en charge avant 90 jours), f_ck,ref. */
-const GAMMA_V_2023 = 1.4;
+/** Coefficients de l'EN 1992-1-1:2023 (gamma_V est dans beton-ec2) : k_tc (5.1.6, mise en charge avant 90 jours), f_ck,ref. */
 const K_TC_2023 = 0.85;
 const FCK_REF_2023 = 40;
 /** Ecart de largeur d'une semelle coulee en place, EN 1997-3:2025 5.6.3, NOTE 1 de (5.10) (m). */
@@ -534,19 +535,9 @@ function regles2e(d: DonneesMur2e): Regles {
   };
 }
 
-/** f_ctm de l'EN 1992-1-1:2023, tableau 5.1. */
-function fctm2023(fck: number): number {
-  return fck <= 50 ? 0.3 * fck ** (2 / 3) : 1.1 * fck ** (1 / 3);
-}
-
-/** V_Rd,c de l'EN 1992-1-1:2023, (8.20) et (8.27), z = 0,9 d, effort normal neglige : c'est sur (kN/m). */
+/** V_Rd,c de l'EN 1992-1-1:2023 (moteur beton-ec2), z = 0,9 d, effort normal neglige : c'est sur (kN/m). */
 function vRdc2023(fck: number, fyk: number, gammaS: number, As: number, d: number, Dlower: number): number {
-  const ddg = fck <= 60 ? Math.min(16 + Dlower, 40) : Math.min(16 + Dlower * (60 / fck) ** 2, 40);
-  const fyd = fyk / gammaS;
-  const rho = As / (LARGEUR_MM * d);
-  const tauMin = (11 / GAMMA_V_2023) * Math.sqrt(((fck / fyd) * ddg) / d);
-  const tau = Math.max((0.66 / GAMMA_V_2023) * ((100 * rho * fck * ddg) / d) ** (1 / 3), tauMin);
-  return (tau * LARGEUR_MM * 0.9 * d) / N_PAR_KN;
+  return shearWithoutLinks2023({ fck, fyk, gammaS, As, b: LARGEUR_MM, d, Dlower }).VRdc;
 }
 
 /** Section de 1 m : la compression de section-uls est en haut, As tendue en bas. */
@@ -561,8 +552,8 @@ function sectionMetre(c: ContexteSection, hauteur: number, tendue: number, oppos
 /** As,min de l'EN 1992-1-1 §9.2.1.1, eq. 9.1N (mm2/m). */
 function armatureMinimale(c: ContexteSection, hauteur: number, fck: number, fyk: number): number {
   // 2e generation : M_cr / (f_yk z), EN 1992-1-1:2023 (12.1), z = 0,9 d.
-  if (c.Dlower !== undefined) return (fctm2023(fck) * LARGEUR_MM * hauteur ** 2) / 6 / (fyk * 0.9 * (hauteur - c.a));
-  return Math.max((0.26 * fctmDepuisFck(fck)) / fyk, 0.0013) * LARGEUR_MM * (hauteur - c.a);
+  if (c.Dlower !== undefined) return minimumFlexuralArea2023(fck, fyk, LARGEUR_MM, hauteur, hauteur - c.a);
+  return minimumFlexuralArea2004(fctmDepuisFck(fck), fyk, LARGEUR_MM, hauteur - c.a);
 }
 
 function verifierSection(
@@ -585,7 +576,7 @@ function verifierSection(
   if (As > 0) {
     const s = sectionMetre(c, hauteur, As, As2);
     const r = verifyUniaxial(s, { N, M: 0 }, c.norme);
-    if (!r.converged) throw new Error(`${nom} : équilibre de la section introuvable (section-uls).`);
+    if (!r.converged) throw new Error(`${nom} : équilibre de la section introuvable (beton-ec2).`);
     M_Rd = Math.abs(r.M_Rd);
     V_Rd_c = c.Dlower !== undefined ? vRdc2023(fck, fyk, c.norme.gammaS, As, hauteur - c.a, c.Dlower) : shearWithoutLinks(s, N, c.norme).VRdc;
   }
