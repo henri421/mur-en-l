@@ -10,13 +10,17 @@
 import { langueCourante, lireAnnexe, lireNombre, type AnnexeNationale } from 'aedificium-ui';
 import { normeEc2De, profilMurDe } from './annexe';
 import {
+  contourTrapeze,
   facteursGlobaux,
+  facteursGlobauxPoids,
   profil2eRecommande,
   verifierMur,
   verifierMur2e,
+  verifierMurPoids,
+  verifierMurPoids2e,
 } from '../../src/index';
-import type { FacteurGlobal, ResultatMur, SeuilsGlobaux } from '../../src/index';
-import { textes } from './textes';
+import type { DonneesMurPoids, DonneesMurPoids2e, FacteurGlobal, ResultatMur, ResultatMurPoids, SeuilsGlobaux } from '../../src/index';
+import { phrase, textes } from './textes';
 
 export type Generation = '1re' | '2e';
 export type Approche1 = 'DA1' | 'DA2' | 'DA3';
@@ -39,8 +43,26 @@ export interface BandeSaisie {
   largeur: string;
 }
 
+export type TypeMur = 'L' | 'poids';
+
 export interface Saisie {
   generation: Generation;
+  /** Mur en L (beton arme) ou mur poids (lot G2). */
+  typeMur: TypeMur;
+  /** Mur poids : forme parametree (m), poids volumique (kN/m3), frottement sur le dos (degres). */
+  pB: string;
+  pH: string;
+  pBTete: string;
+  pHSocle: string;
+  pDebordAvant: string;
+  pDebordArriere: string;
+  pDxDos: string;
+  gammaMur: string;
+  deltaDos: string;
+  /** Joints : contrainte admissible (MPa), tan phi, seuil de glissement. */
+  fAdm: string;
+  tanPhiJoint: string;
+  FminJoint: string;
   /** Coefficients globaux facultatifs, methode classique (lot G4). */
   methodeClassique: boolean;
   FminRenversement: string;
@@ -96,6 +118,19 @@ export interface Saisie {
 export function saisieParDefaut(): Saisie {
   return {
     generation: '1re',
+    typeMur: 'L',
+    pB: '2,5',
+    pH: '6',
+    pBTete: '1',
+    pHSocle: '1,5',
+    pDebordAvant: '0',
+    pDebordArriere: '0',
+    pDxDos: '0',
+    gammaMur: '24',
+    deltaDos: '20',
+    fAdm: '8',
+    tanPhiJoint: '0,7',
+    FminJoint: '1,5',
     methodeClassique: false,
     FminRenversement: '2',
     FminGlissement: '1,5',
@@ -338,6 +373,90 @@ export function verifier(calcul: Calcul): Resultat {
   };
 }
 
+// ---------------------------------------------------------------- mur poids (lot G2)
+
+export type CalculPoids =
+  | { generation: '1re'; donnees: DonneesMurPoids; annexe: AnnexeNationale; global: SeuilsGlobaux | null }
+  | { generation: '2e'; donnees: DonneesMurPoids2e; global: SeuilsGlobaux | null };
+
+export type LecturePoids = { ok: true; calcul: CalculPoids } | { ok: false; message: string };
+
+export type ResultatPoids = ResultatMurPoids & { global: FacteurGlobal[] | null };
+
+/** Convertit la saisie du mur poids ; refuse en nommant le premier champ illisible. */
+export function lireSaisiePoids(s: Saisie): LecturePoids {
+  try {
+    const forme = {
+      B: nb(s.pB, 'B'),
+      H: nb(s.pH, 'H'),
+      bTete: nb(s.pBTete, 'b_tête'),
+      hSocle: nb(s.pHSocle, 'h_socle'),
+      debordAvant: nb(s.pDebordAvant, champ('débord avant', 'front offset')),
+      debordArriere: nb(s.pDebordArriere, champ('débord arrière', 'back offset')),
+      dxDos: nb(s.pDxDos, champ('déport du dos', 'back offset at the top')),
+    };
+    let contour;
+    try {
+      contour = contourTrapeze(forme);
+    } catch (e) {
+      throw new Refus(phrase(e instanceof Error ? e.message : String(e)));
+    }
+    const butee = nb(s.butee, champ('butée devant le pied', 'passive resistance in front of the toe'));
+    if (butee < 0 || butee > 100) throw new Refus(textes().messages.pourcentageAttendu(champ('butée devant le pied', 'passive resistance in front of the toe'), s.butee));
+    const phiBase = nb(s.phiBase, champ("φ'_k du sol d'assise", "φ'_k of the bearing soil"));
+    const portance =
+      s.modePortance === 'saisie'
+        ? { mode: 'saisie' as const, qRd: nb(s.qRd, 'q_Rd') }
+        : {
+            mode: 'annexeD' as const,
+            phi: phiBase,
+            c: nb(s.c, "c'_k"),
+            gamma: nb(s.gammaBase, champ("γ du sol d'assise", 'γ of the bearing soil')),
+            D: nb(s.D, 'D'),
+          };
+    const communes = {
+      contour,
+      gammaMur: nb(s.gammaMur, champ('γ_mur', 'γ_wall')),
+      remblai: {
+        gamma: nb(s.gamma, 'γ'),
+        phi: nb(s.phi, "φ'_k"),
+        delta: nb(s.deltaDos, champ('δ sur le dos', 'δ on the back')),
+        beta: nb(s.beta, champ('inclinaison du talus β', 'slope inclination β')),
+        q: nb(s.q, 'q'),
+      },
+      fondation: { phi: phiBase, deltaSurPhi: nb(s.deltaSurPhi, "δ_k / φ'_k"), portance, ...(butee !== 0 ? { butee: butee / 100 } : {}) },
+      joints: {
+        fAdm: nb(s.fAdm, champ('contrainte admissible des joints', 'allowable joint stress')),
+        tanPhi: nb(s.tanPhiJoint, champ('tan φ des joints', 'tan φ of the joints')),
+        Fmin: nb(s.FminJoint, champ('F requis, glissement des joints', 'Required F, joint sliding')),
+      },
+    };
+    const global = seuilsGlobauxOu(s);
+    if (s.generation !== '2e') {
+      return { ok: true, calcul: { generation: '1re', donnees: { ...communes, approche: s.approche1 }, annexe: lireAnnexe(s.annexe), global } };
+    }
+    return {
+      ok: true,
+      calcul: {
+        generation: '2e',
+        global,
+        donnees: { ...communes, approche: s.approche2, consequences: s.consequences, dimensionsControlees: s.dimensionsControlees, profondeurComptee: s.profondeurComptee },
+      },
+    };
+  } catch (e) {
+    if (e instanceof Refus) return { ok: false, message: e.message };
+    throw e;
+  }
+}
+
+export function verifierPoids(calcul: CalculPoids): ResultatPoids {
+  const r =
+    calcul.generation === '1re'
+      ? verifierMurPoids(calcul.donnees, profilMurDe(calcul.annexe))
+      : verifierMurPoids2e(calcul.donnees, profil2eRecommande());
+  return { ...r, global: calcul.global === null ? null : facteursGlobauxPoids(calcul.donnees, calcul.global) };
+}
+
 const FORMAT = 'mur-en-l/1';
 
 export function serialiser(s: Saisie): string {
@@ -383,6 +502,19 @@ export function relire(contenu: string): Saisie {
 
   return {
     generation: choixOu(brut.generation, ['1re', '2e'] as const, d.generation),
+    typeMur: choixOu(brut.typeMur, ['L', 'poids'] as const, d.typeMur),
+    pB: texteOu(brut.pB, d.pB),
+    pH: texteOu(brut.pH, d.pH),
+    pBTete: texteOu(brut.pBTete, d.pBTete),
+    pHSocle: texteOu(brut.pHSocle, d.pHSocle),
+    pDebordAvant: texteOu(brut.pDebordAvant, d.pDebordAvant),
+    pDebordArriere: texteOu(brut.pDebordArriere, d.pDebordArriere),
+    pDxDos: texteOu(brut.pDxDos, d.pDxDos),
+    gammaMur: texteOu(brut.gammaMur, d.gammaMur),
+    deltaDos: texteOu(brut.deltaDos, d.deltaDos),
+    fAdm: texteOu(brut.fAdm, d.fAdm),
+    tanPhiJoint: texteOu(brut.tanPhiJoint, d.tanPhiJoint),
+    FminJoint: texteOu(brut.FminJoint, d.FminJoint),
     methodeClassique: brut.methodeClassique === true,
     FminRenversement: texteOu(brut.FminRenversement, d.FminRenversement),
     FminGlissement: texteOu(brut.FminGlissement, d.FminGlissement),

@@ -101,6 +101,17 @@
           </fieldset>
 
           <fieldset>
+            <legend>Wall type</legend>
+            <label>
+              <span>Wall type</span>
+              <select data-champ="typeMur">
+                <option value="L">L-shaped wall (reinforced concrete)</option>
+                <option value="poids">Gravity wall (concrete or masonry)</option>
+              </select>
+            </label>
+          </fieldset>
+
+          <fieldset data-type-mur="L">
             <legend>Wall geometry</legend>
             <label>
               <span>Wall height h (m)</span>
@@ -132,6 +143,64 @@
             </label>
           </fieldset>
 
+          <fieldset data-type-mur="poids">
+            <legend>Gravity wall geometry</legend>
+            <label>
+              <span>Base width B (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pB" />
+            </label>
+            <label>
+              <span>Total height H (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pH" />
+            </label>
+            <label>
+              <span>Top width (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pBTete" />
+            </label>
+            <label>
+              <span>Plinth height (m), 0 without plinth</span>
+              <input type="text" inputmode="decimal" data-champ="pHSocle" />
+            </label>
+            <label>
+              <span>Front face set-back on the plinth (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pDebordAvant" />
+            </label>
+            <label>
+              <span>Back set-back on the plinth (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pDebordArriere" />
+            </label>
+            <label>
+              <span>Offset of the top of the back towards the backfill (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pDxDos" />
+            </label>
+            <label>
+              <span>Wall unit weight γ<sub>wall</sub> (kN/m³)</span>
+              <input type="text" inputmode="decimal" data-champ="gammaMur" />
+            </label>
+            <p class="note">
+              Plinth of width B, then a shaft with straight faces; the back starts at the heel or set back. Coulomb earth pressure on the virtual back from the heel to the rear top corner.
+            </p>
+          </fieldset>
+
+          <fieldset data-type-mur="poids">
+            <legend>Gravity wall joints</legend>
+            <label>
+              <span>Allowable compressive stress (MPa)</span>
+              <input type="text" inputmode="decimal" data-champ="fAdm" />
+            </label>
+            <label>
+              <span>Joint friction tan φ</span>
+              <input type="text" inputmode="decimal" data-champ="tanPhiJoint" />
+            </label>
+            <label>
+              <span>Required F, joint sliding</span>
+              <input type="text" inputmode="decimal" data-champ="FminJoint" />
+            </label>
+            <p class="note">
+              Classical method: 8 MPa for concrete, 3 MPa for masonry; resultant within the middle third of each joint.
+            </p>
+          </fieldset>
+
           <fieldset>
             <legend>Backfill</legend>
             <label>
@@ -146,7 +215,7 @@
               <span>Uniform surcharge q (kN/m²)</span>
               <input type="text" inputmode="decimal" data-champ="q" />
             </label>
-            <label>
+            <label data-type-mur="L">
               <span>Share of K<sub>a</sub> (%), the rest in K<sub>0</sub></span>
               <input type="text" inputmode="decimal" data-champ="partKa" />
             </label>
@@ -154,9 +223,13 @@
               <span>Slope inclination β (°)</span>
               <input type="text" inputmode="decimal" data-champ="beta" />
             </label>
+            <label data-type-mur="poids">
+              <span>Soil-wall friction on the back δ (°)</span>
+              <input type="text" inputmode="decimal" data-champ="deltaDos" />
+            </label>
           </fieldset>
 
-          <fieldset>
+          <fieldset data-type-mur="L">
             <legend>Strip loads</legend>
             <div class="defilement">
               <table class="bandes">
@@ -231,7 +304,7 @@
             </p>
           </fieldset>
 
-          <fieldset>
+          <fieldset data-type-mur="L">
             <legend>Reinforcement</legend>
             <label>
               <span>Concrete strength f<sub>ck</sub> (MPa)</span>
@@ -280,7 +353,7 @@
             </label>
           </fieldset>
 
-          <fieldset>
+          <fieldset data-type-mur="L">
             <legend>Overall stability</legend>
             <label class="case">
               <input type="checkbox" data-champ="stabilite" />

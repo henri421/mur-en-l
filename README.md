@@ -27,6 +27,12 @@ Page publiée : <https://henri421.github.io/mur-en-l/> (en anglais : `/en/`).
   projection des bandes sur l'écran virtuel.
 - **Sorties** : coupe (SVG), résultats (CSV), note de calcul HTML produite par les mêmes fonctions
   que l'écran, saisie enregistrée (JSON).
+- **Mur poids** (béton ou maçonnerie), choisi par « Type de mur » : forme à socle, fût à faces
+  droites, dos en retrait ; poussée de Coulomb (moteur commun de `sol-ec7`) sur l'écran fictif,
+  renversement, glissement, portance et excentricité dans les deux générations ; stabilité interne
+  à chaque joint horizontal (tiers central, compression admissible, glissement) en méthode
+  classique. Cas d'école : `docs/validation/cas-ecole-mur-poids.md`.
+- **Méthode classique** en option : coefficients globaux F à côté des taux de l'Eurocode.
 
 ## Choix déclarés
 
@@ -42,15 +48,21 @@ Page publiée : <https://henri421.github.io/mur-en-l/> (en anglais : `/en/`).
   profondeur optionnel.
 - Sections au nu du voile, sans réduction à la distance d (sens de la sécurité).
 
+- **Mur poids** : écran fictif du talon à l'angle arrière de la tête (vertical au talon si le dos
+  dépasse cette droite), δ saisi appliqué sur l'écran, sol entre l'écran et le dos compté comme
+  poids. Joints en actions caractéristiques et contraintes admissibles : la justification du corps
+  du mur selon l'EN 1996 ou l'EN 1992 se fait à part.
+
 ## Hors périmètre
 
-Nappe phréatique, bêche, talus incliné, cohésion du remblai, butée devant le patin, calcul non
-drainé, états de service (fissuration), stabilité générale du site.
+Nappe phréatique, bêche, cohésion du remblai, calcul non drainé, états de service (fissuration).
+Mur poids : terre-plein irrégulier et charges en bande, stabilité générale.
 
 ## Origine des moteurs
 
-Ce dépôt appelle trois paquets de la suite : `equilibre-statique` (renversement, glissement,
-quatre cas sur la base), `section-uls` (sections) et `aedificium-ui` (interface et note). Le module
+Ce dépôt appelle quatre paquets de la suite : `equilibre-statique` (renversement, glissement,
+quatre cas sur la base), `section-uls` (sections), `sol-ec7` (coefficients de poussée et de butée,
+Coulomb, Bishop) et `aedificium-ui` (interface et note). Le module
 de sol est écrit ici, dans `src/sol.ts`.
 
 ## Développement

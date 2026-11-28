@@ -433,6 +433,18 @@ const NOMS: Record<string, string> = {
   'Armature minimale': 'Minimum reinforcement',
   Flexion: 'Bending',
   Tranchant: 'Shear',
+  'La largeur de la base': 'Base width',
+  'La hauteur du mur': 'Wall height',
+  'La largeur en tête': 'Top width',
+  'La hauteur du socle': 'Plinth height',
+  'Le débord avant du socle': 'Front set-back of the plinth',
+  'Le débord arrière du socle': 'Back set-back of the plinth',
+  'Le poids volumique du mur': 'Wall unit weight',
+  'La contrainte admissible des joints': 'Allowable joint stress',
+  'Le frottement des joints tan φ': 'Joint friction tan φ',
+  'Le seuil de glissement des joints': 'Joint sliding threshold',
+  'Le rapport delta/phi de la base': 'delta/phi ratio at the base',
+  'La hauteur de terre devant le pied': 'Earth height in front of the toe',
 };
 
 const sansApostrophe = (s: string): string => s.replace(/’/g, "'");
@@ -476,6 +488,58 @@ const EXACTES: Record<string, string> = {
     'Design eccentricity greater than B/3: check the design action values and the position of the base slab edge (EN 1997-3 §5.6.3).',
   'Largeur de calcul de la portance réduite de 0,1 m (EN 1997-3 §5.6.3).':
     'Design bearing width reduced by 0.1 m (EN 1997-3 §5.6.3).',
+  "La pente du terre-plein doit être comprise entre 0 et φ' (°).":
+    "The backfill slope must be between 0 and φ' (°).",
+  'La tête dépasse en avant du pied : réduire la largeur en tête ou le déport du dos (m).':
+    'The top projects in front of the toe: reduce the top width or the back offset (m).',
+  "Le frottement sol-mur doit être compris entre 0 et φ' (°).":
+    "The soil-wall friction must be between 0 and φ' (°).",
+  'Le mur dépasse en arrière du talon : forme non traitée (le talon doit être le point le plus en arrière).':
+    'The wall projects behind the heel: shape not handled (the heel must be the rearmost point).',
+  'Une butée devant le pied suppose le mode annexe D de la portance (-).':
+    'Passive resistance in front of the toe requires the Annex D bearing mode (-).',
+  'Une section horizontale du mur est en plusieurs morceaux : forme non traitée.':
+    'A horizontal section of the wall is in several pieces: shape not handled.',
+  'Écran fictif et terre-plein presque parallèles : forme non traitée.':
+    'Virtual back and backfill surface almost parallel: shape not handled.',
+  'Des débords supposent un socle de hauteur non nulle (m).':
+    'Set-backs require a plinth of non-zero height (m).',
+  'La hauteur du socle doit être inférieure à celle du mur (m).':
+    'The plinth height must be less than the wall height (m).',
+  'La part de butée devant le pied doit être comprise entre 0 et 1 (-).':
+    'The share of passive resistance in front of the toe must be between 0 and 1 (-).',
+  'La pente du terre-plein doit être dans [0 ; 90[ (°).':
+    'The backfill slope must be in [0 ; 90[ (°).',
+  'Le contour doit commencer au pied, en (0 ; 0).':
+    'The outline must start at the toe, at (0 ; 0).',
+  'Le contour doit être parcouru dans le sens trigonométrique (base de gauche à droite, puis le dos).':
+    'The outline must run anticlockwise (base from left to right, then the back).',
+  'Le contour du mur doit avoir au moins trois sommets.':
+    'The wall outline must have at least three vertices.',
+  'Le contour du mur se recoupe.':
+    'The wall outline intersects itself.',
+  'Le deuxième sommet du contour doit être le talon, en (B ; 0) avec B > 0.':
+    'The second vertex of the outline must be the heel, at (B ; 0) with B > 0.',
+  'Le déport du dos doit être un nombre (m).':
+    'The back offset must be a number (m).',
+  'Les débords du socle ne laissent pas de largeur au fût (m).':
+    'The plinth set-backs leave no width for the shaft (m).',
+  'Les sommets du contour doivent être des nombres (m).':
+    'The outline vertices must be numbers (m).',
+  'Seule la base du contour peut être à z = 0 ; les autres sommets doivent être au-dessus.':
+    'Only the base of the outline may be at z = 0; the other vertices must be above it.',
+  "L'angle de frottement du remblai doit être dans ]0 ; 90[ (°).":
+    'The backfill friction angle must be in ]0 ; 90[ (°).',
+  "L'angle de frottement du sol d'assise doit être dans ]0 ; 90[ (°).":
+    'The bearing soil friction angle must be in ]0 ; 90[ (°).',
+  'Résultante caractéristique hors du tiers central (e > B/6) : base partiellement décomprimée.':
+    'Characteristic resultant outside the middle third (e > B/6): base partially decompressed.',
+  "Dos non plan : poussée sur l'écran fictif vertical au droit du talon, sol au-dessus du dos compté comme poids, δ saisi appliqué sur l'écran.":
+    'Non-planar back: earth pressure on the vertical virtual back at the heel, soil above the back counted as weight, input δ applied on the virtual back.',
+  "Dos non plan : poussée sur l'écran fictif du talon à l'angle arrière de la tête, sol entre l'écran et le dos compté comme poids, δ saisi appliqué sur l'écran.":
+    'Non-planar back: earth pressure on the virtual back from the heel to the rear top corner, soil between the virtual back and the wall counted as weight, input δ applied on the virtual back.',
+  'Joints : méthode classique en contraintes admissibles (actions caractéristiques) ; justification du corps du mur selon l’EN 1996 ou l’EN 1992 à faire à part.':
+    'Joints: classical allowable-stress method (characteristic actions); verification of the wall body to EN 1996 or EN 1992 to be done separately.',
 };
 
 /** Unites en toutes lettres dans les phrases du noyau. */
@@ -488,6 +552,9 @@ export const phrase = traducteur(EXACTES, [
   [/^(.+), verticales inf$/, (_m, nom: string) => `${nomEn(nom)}, verticals low`],
   [/^(.+), verticales sup, surcharge sur le talon$/, (_m, nom: string) => `${nomEn(nom)}, verticals high, surcharge on the heel`],
   [/^(.+), verticales sup$/, (_m, nom: string) => `${nomEn(nom)}, verticals high`],
+  [/^(.+), verticales (sup|inf), surcharge sur le dos$/, (_m, nom: string, v: string) => `${nomEn(nom)}, verticals ${v === 'sup' ? 'high' : 'low'}, surcharge on the back`],
+  [/^(traction|compression|glissement) dans le joint à z = (.+) m$/, (_m, c: string, z: string) => `${c === 'traction' ? 'tension' : c === 'glissement' ? 'sliding' : 'compression'} in the joint at z = ${z} m`],
+  [/^(Vérifications (?:non )?satisfaites) : taux maximal (.+) \((.+)\)\.$/, (_m, v: string, t: string, nom: string) => `${v.includes('non') ? 'Checks not satisfied' : 'Checks satisfied'}: maximum ratio ${t} (${nom === 'renversement autour du pied' ? 'overturning about the toe' : nom === 'excentricité de la résultante' ? 'eccentricity of the resultant' : nom.replace(/^glissement, /, 'sliding, ').replace(/^portance, /, 'bearing, ').replace(/^(traction|compression|glissement) dans le joint à z = /, (_x: string, c: string) => `${c === 'traction' ? 'tension' : c === 'glissement' ? 'sliding' : 'compression'} in the joint at z = `)}).`],
   // Origines du pivot qui portent un numero de bande.
   [/^bande (\d+) sur le talon$/, (_m, n: string) => `strip ${n} on the heel`],
   [/^poussée de la bande (\d+)$/, (_m, n: string) => `pressure from strip ${n}`],

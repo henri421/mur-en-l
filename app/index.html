@@ -101,6 +101,17 @@
           </fieldset>
 
           <fieldset>
+            <legend>Type de mur</legend>
+            <label>
+              <span>Type de mur</span>
+              <select data-champ="typeMur">
+                <option value="L">Mur en L (béton armé)</option>
+                <option value="poids">Mur poids (béton ou maçonnerie)</option>
+              </select>
+            </label>
+          </fieldset>
+
+          <fieldset data-type-mur="L">
             <legend>Géométrie du mur</legend>
             <label>
               <span>Hauteur du mur h (m)</span>
@@ -132,6 +143,64 @@
             </label>
           </fieldset>
 
+          <fieldset data-type-mur="poids">
+            <legend>Géométrie du mur poids</legend>
+            <label>
+              <span>Largeur de la base B (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pB" />
+            </label>
+            <label>
+              <span>Hauteur totale H (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pH" />
+            </label>
+            <label>
+              <span>Largeur en tête (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pBTete" />
+            </label>
+            <label>
+              <span>Hauteur du socle (m), 0 sans socle</span>
+              <input type="text" inputmode="decimal" data-champ="pHSocle" />
+            </label>
+            <label>
+              <span>Retrait de la face avant sur le socle (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pDebordAvant" />
+            </label>
+            <label>
+              <span>Retrait du dos sur le socle (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pDebordArriere" />
+            </label>
+            <label>
+              <span>Déport de la tête du dos vers le remblai (m)</span>
+              <input type="text" inputmode="decimal" data-champ="pDxDos" />
+            </label>
+            <label>
+              <span>Poids volumique du mur γ<sub>mur</sub> (kN/m³)</span>
+              <input type="text" inputmode="decimal" data-champ="gammaMur" />
+            </label>
+            <p class="note">
+              Socle de largeur B, puis fût à faces droites ; le dos commence au talon ou en retrait. Poussée de Coulomb sur l’écran fictif du talon à l’angle arrière de la tête.
+            </p>
+          </fieldset>
+
+          <fieldset data-type-mur="poids">
+            <legend>Joints du mur poids</legend>
+            <label>
+              <span>Contrainte de compression admissible (MPa)</span>
+              <input type="text" inputmode="decimal" data-champ="fAdm" />
+            </label>
+            <label>
+              <span>Frottement des joints tan φ</span>
+              <input type="text" inputmode="decimal" data-champ="tanPhiJoint" />
+            </label>
+            <label>
+              <span>F requis, glissement des joints</span>
+              <input type="text" inputmode="decimal" data-champ="FminJoint" />
+            </label>
+            <p class="note">
+              Méthode classique : 8 MPa en béton, 3 MPa en maçonnerie ; résultante dans le tiers central de chaque joint.
+            </p>
+          </fieldset>
+
           <fieldset>
             <legend>Remblai</legend>
             <label>
@@ -146,7 +215,7 @@
               <span>Surcharge uniforme q (kN/m²)</span>
               <input type="text" inputmode="decimal" data-champ="q" />
             </label>
-            <label>
+            <label data-type-mur="L">
               <span>Part de K<sub>a</sub> (%), le reste en K<sub>0</sub></span>
               <input type="text" inputmode="decimal" data-champ="partKa" />
             </label>
@@ -154,9 +223,13 @@
               <span>Inclinaison du talus β (°)</span>
               <input type="text" inputmode="decimal" data-champ="beta" />
             </label>
+            <label data-type-mur="poids">
+              <span>Frottement sol-mur sur le dos δ (°)</span>
+              <input type="text" inputmode="decimal" data-champ="deltaDos" />
+            </label>
           </fieldset>
 
-          <fieldset>
+          <fieldset data-type-mur="L">
             <legend>Charges en bande</legend>
             <div class="defilement">
               <table class="bandes">
@@ -231,7 +304,7 @@
             </p>
           </fieldset>
 
-          <fieldset>
+          <fieldset data-type-mur="L">
             <legend>Armatures</legend>
             <label>
               <span>Résistance du béton f<sub>ck</sub> (MPa)</span>
@@ -280,7 +353,7 @@
             </label>
           </fieldset>
 
-          <fieldset>
+          <fieldset data-type-mur="L">
             <legend>Stabilité générale</legend>
             <label class="case">
               <input type="checkbox" data-champ="stabilite" />

@@ -23,7 +23,8 @@ import {
   type BarreFeuilles,
   type Json,
 } from 'aedificium-ui';
-import { lireSaisie, relire, saisieParDefaut, serialiser, verifier, type Calcul, type Resultat, type Saisie } from './form';
+import { lireSaisie, lireSaisiePoids, relire, saisieParDefaut, serialiser, verifier, verifierPoids, type Calcul, type CalculPoids, type Resultat, type ResultatPoids, type Saisie } from './form';
+import { blocEntreesPoids, blocsResultatPoids, coupePoids, notePoids, verdictsPoidsHtml } from './vuePoids';
 import { baseSvg, coupe, mecanismesSvg, phiDeLaVue, projectionSvg, vuesDisponibles } from './dessin';
 import { STYLES_TRACE } from './export';
 import { noteDuCalcul } from './note';
@@ -102,6 +103,8 @@ interface Dernier {
   resultat: Resultat;
 }
 let dernier: Dernier | null = null;
+/** Dernier calcul du mur poids (lot G2) ; exclusif de `dernier`. */
+let dernierPoids: { calcul: CalculPoids; resultat: ResultatPoids } | null = null;
 let vue = '';
 
 type Racine = Record<string, unknown>;
@@ -131,6 +134,14 @@ function ecrireSaisie(): void {
   dessinerBandes();
   ajusterGeneration();
   ajusterModePortance();
+  ajusterTypeMur();
+}
+
+/** Les champs propres au mur en L ou au mur poids s'affichent avec lui ; leur valeur reste en memoire. */
+function ajusterTypeMur(): void {
+  for (const z of formulaire.querySelectorAll<HTMLElement>('[data-type-mur]')) {
+    z.hidden = z.dataset.typeMur !== saisie.typeMur;
+  }
 }
 
 /** Les lignes de bandes vivent dans la zone `data-role="bandes"`, une par charge. */
@@ -202,6 +213,13 @@ function dessinerVues(): void {
 }
 
 function renduDessin(): void {
+  if (dernierPoids !== null) {
+    zones.coupe.innerHTML = coupePoids(dernierPoids.calcul, dernierPoids.resultat);
+    zones.base.innerHTML = '';
+    zones.projection.innerHTML = '';
+    zones.mecanismes.innerHTML = '';
+    return;
+  }
   if (dernier === null) {
     zones.coupe.innerHTML = '';
     zones.base.innerHTML = '';
@@ -217,6 +235,7 @@ function renduDessin(): void {
 
 function viderResultats(): void {
   dernier = null;
+  dernierPoids = null;
   vue = '';
   zones.vues.innerHTML = '';
   zones.verdicts.innerHTML = '';
@@ -229,6 +248,8 @@ function recalculer(): void {
   else memoriser();
   ajusterGeneration();
   ajusterModePortance();
+  ajusterTypeMur();
+  if (saisie.typeMur === 'poids') return recalculerPoids();
   const lecture = lireSaisie(saisie);
   if (!lecture.ok) {
     montrerErreur(lecture.message);
@@ -244,10 +265,36 @@ function recalculer(): void {
     return;
   }
   montrerErreur(null);
+  dernierPoids = null;
   dernier = { calcul: lecture.calcul, resultat };
   dessinerVues();
   zones.verdicts.innerHTML = verdictsHtml(resultat);
   zones.volets.innerHTML = voletsHtml(resultat);
+  renduDessin();
+}
+
+function recalculerPoids(): void {
+  const lecture = lireSaisiePoids(saisie);
+  if (!lecture.ok) {
+    montrerErreur(lecture.message);
+    viderResultats();
+    return;
+  }
+  let resultat: ResultatPoids;
+  try {
+    resultat = verifierPoids(lecture.calcul);
+  } catch (e) {
+    montrerErreur(messageDErreur(e));
+    viderResultats();
+    return;
+  }
+  montrerErreur(null);
+  dernier = null;
+  dernierPoids = { calcul: lecture.calcul, resultat };
+  vue = '';
+  zones.vues.innerHTML = '';
+  zones.verdicts.innerHTML = verdictsPoidsHtml(resultat);
+  zones.volets.innerHTML = '';
   renduDessin();
 }
 
@@ -325,6 +372,20 @@ document.addEventListener('click', (evenement) => {
   }
 
   if (!action.startsWith('exporter-')) return;
+  if (dernierPoids !== null) {
+    const p = dernierPoids;
+    if (action === 'exporter-coupe') {
+      telecharger('mur-poids-coupe.svg', svgAutonome(coupePoids(p.calcul, p.resultat), STYLES_TRACE), 'image/svg+xml;charset=utf-8');
+    } else if (action === 'exporter-resultats') {
+      const blocs = [blocEntreesPoids(p.calcul), ...blocsResultatPoids(p.resultat)];
+      telecharger('mur-poids-resultats.csv', resultatsEnCsv(blocsEnTexte(blocs)), 'text/csv;charset=utf-8');
+    } else if (action === 'exporter-note' || action === 'exporter-note-pdf') {
+      const note = notePoids(p.calcul, p.resultat, cartouche());
+      if (action === 'exporter-note-pdf') void telechargerNotePdf('mur-poids-note.pdf', note, STYLES_TRACE).catch(() => ouvrirOuTelecharger('mur-poids-note.html', noteDeCalculHtml(note, STYLES_TRACE)));
+      else ouvrirOuTelecharger('mur-poids-note.html', noteDeCalculHtml(note, STYLES_TRACE));
+    }
+    return;
+  }
   if (dernier === null) return montrerErreur(textes().messages.rienAExporter);
   const d = dernier;
   if (action === 'exporter-coupe') {
