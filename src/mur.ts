@@ -51,7 +51,7 @@ import {
 } from 'equilibre-statique';
 import { combinaisons, verifierProfil, type Approche, type Combinaison, type JeuActions, type ProfilMur } from './profil';
 import { combinaisons2e, verifierProfil2e, type Approche2e, type ClasseConsequences, type Profil2e } from './profil2e';
-import { combinaisonsStabilite1g, combinaisonsStabilite2g, profil1g, profil2g, type Cercle } from 'sol-ec7';
+import { combinaisonsStabilite1g, combinaisonsStabilite2g, kRankine, profil1g, profil2g, type Cercle } from 'sol-ec7';
 import { stabiliteCombinaison, type ResultatStabiliteMur } from './stabilite';
 import { coefficientPoussee, kaRankineIncline, phiCalcul, portanceDrainee, portanceDrainee2e, pousseeActive, type Poussee, type ResultatPortance } from './sol';
 
@@ -401,7 +401,7 @@ function buteeDevantPatin(d: DonneesMur, gPhi: number): number {
   const p = d.fondation.portance;
   if (part <= 0 || p.mode !== 'annexeD') return 0;
   const phiF = phiCalcul(p.phi, gPhi);
-  const Kp = Math.tan(Math.PI / 4 + phiF / 2) ** 2;
+  const Kp = kRankine(phiF, 'passif');
   return part * 0.5 * Kp * p.gamma * p.D * p.D;
 }
 

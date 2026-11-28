@@ -24,6 +24,6 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
-    "sol-ec7": "github:henri421/sol-ec7#v0.4.0"
+    "sol-ec7": "github:henri421/sol-ec7#v0.5.0"
   }
 }

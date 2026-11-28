@@ -4,9 +4,10 @@
  * Unites : m, kN, kPa, kN/m3, degres pour les angles saisis. Tout est rendu
  * par metre de mur.
  *
- * Module ecrit pour le mur en L, sans reprise du code de Fondbis. Il pourra
- * devenir le paquet sol partage quand Fondbis sera refondu.
+ * Les coefficients de poussee viennent du moteur commun de sol-ec7 (lot G5).
  */
+
+import { kRankine, kRankineIncline, kRepos } from 'sol-ec7';
 
 const RAD_PAR_DEG = Math.PI / 180;
 
@@ -36,8 +37,7 @@ export function phiCalcul(phiDegres: number, gPhi: number): number {
  * terre-plein est horizontal. Le talus incline et Coulomb sont hors perimetre.
  */
 export function kaRankine(phiRadians: number): number {
-  const s = Math.sin(phiRadians);
-  return (1 - s) / (1 + s);
+  return kRankine(phiRadians);
 }
 
 /**
@@ -49,10 +49,7 @@ export function kaRankine(phiRadians: number): number {
  * Pour beta = 0, on redonne exactement `kaRankine(phi)`. Les angles sont en radians.
  */
 export function kaRankineIncline(phiRadians: number, betaRadians: number): number {
-  if (betaRadians === 0) return kaRankine(phiRadians);
-  const cb = Math.cos(betaRadians);
-  const racine = Math.sqrt(cb * cb - Math.cos(phiRadians) ** 2);
-  return (cb - racine) / (cb + racine);
+  return kRankineIncline(phiRadians, betaRadians);
 }
 
 /**
@@ -61,7 +58,7 @@ export function kaRankineIncline(phiRadians: number, betaRadians: number): numbe
  * active, 0 pour le repos, entre les deux pour un mur qui se deplace peu.
  */
 export function coefficientPoussee(phiRadians: number, partKa = 1): number {
-  return partKa * kaRankine(phiRadians) + (1 - partKa) * (1 - Math.sin(phiRadians));
+  return partKa * kRankine(phiRadians) + (1 - partKa) * kRepos(phiRadians);
 }
 
 export interface Poussee {
