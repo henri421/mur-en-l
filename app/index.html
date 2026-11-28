@@ -177,6 +177,11 @@
               <span>Poids volumique du mur γ<sub>mur</sub> (kN/m³)</span>
               <input type="text" inputmode="decimal" data-champ="gammaMur" />
             </label>
+            <label>
+              <span>Terre-plein irrégulier : points « dx z ; dx z » (m)</span>
+              <input type="text" data-champ="terrainPoids" placeholder="2 0,7 ; 9 0,7" />
+            </label>
+            <p class="note">Vide : talus plan de pente β. Sinon, dx en arrière de l’angle arrière de la tête et z au-dessus de la tête, prolongé à l’horizontale au-delà du dernier point ; remplace β, poussée par les coins d’essai.</p>
             <p class="note">
               Socle de largeur B, puis fût à faces droites ; le dos commence au talon ou en retrait. Poussée de Coulomb sur l’écran fictif du talon à l’angle arrière de la tête.
             </p>

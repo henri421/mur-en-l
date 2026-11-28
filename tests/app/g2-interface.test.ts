@@ -91,7 +91,7 @@ describe('G2 : pages', () => {
     const h = lire(p);
     expect(h).toContain('data-champ="typeMur"');
     expect(h).toContain('value="poids"');
-    for (const c of ['pB', 'pH', 'pBTete', 'pHSocle', 'pDebordAvant', 'pDebordArriere', 'pDxDos', 'gammaMur', 'deltaDos', 'fAdm', 'tanPhiJoint', 'FminJoint']) expect(h).toContain(`data-champ="${c}"`);
+    for (const c of ['pB', 'pH', 'pBTete', 'pHSocle', 'pDebordAvant', 'pDebordArriere', 'pDxDos', 'gammaMur', 'terrainPoids', 'deltaDos', 'fAdm', 'tanPhiJoint', 'FminJoint']) expect(h).toContain(`data-champ="${c}"`);
     expect(h).toContain('data-type-mur="L"');
     expect(h).toContain('data-type-mur="poids"');
   });
@@ -124,5 +124,25 @@ describe('G2 : stabilité générale du mur poids dans l’interface', () => {
     const { calcul, r } = calculer(poids({ stabilite: true, modeCercle: 'impose', xc: f(k.xc), yc: f(k.yc), R: f(k.R) }));
     expect(calcul.donnees.stabilite!.cercle!.R).toBeCloseTo(k.R, 2);
     expect(Number.isFinite(r.stabilite![0].F)).toBe(true);
+  });
+});
+
+describe('G2 : terre-plein irrégulier dans l’interface', () => {
+  it('points relus par rapport à la tête, β remplacé, coupe et note, anglais sans reste', () => {
+    for (const langue of ['fr', 'en'] as const) {
+      definirLangue(langue);
+      const { calcul, r } = calculer(poids({ terrainPoids: '2 0,7 ; 9 0,7', q: '5' }));
+      expect(calcul.donnees.remblai.terrain).toEqual([{ x: 4.5, z: 6.7 }, { x: 11.5, z: 6.7 }]);
+      expect(calcul.donnees.remblai.beta).toBe(0);
+      const svg = coupePoids(calcul, r);
+      expect(svg).not.toMatch(/NaN|Infinity/);
+      const html = verdictsPoidsHtml(r) + noteDeCalculHtml(notePoids(calcul, r, CART), STYLES_TRACE);
+      if (langue === 'en') expect(constatsAffichage(texteVisible(html), { langue: 'en' })).toEqual([]);
+    }
+  });
+  it('saisie illisible : refus nommé', () => {
+    const l = lireSaisiePoids(poids({ terrainPoids: '2 ; 3 1' }));
+    expect(l.ok).toBe(false);
+    expect(() => calculer(poids({ terrainPoids: '-1 0' }))).toThrow(/derrière l'angle arrière/);
   });
 });

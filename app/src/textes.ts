@@ -488,6 +488,18 @@ const EXACTES: Record<string, string> = {
     'Design eccentricity greater than B/3: check the design action values and the position of the base slab edge (EN 1997-3 §5.6.3).',
   'Largeur de calcul de la portance réduite de 0,1 m (EN 1997-3 §5.6.3).':
     'Design bearing width reduced by 0.1 m (EN 1997-3 §5.6.3).',
+  'Terre-plein irrégulier : la pente β doit être nulle, le terre-plein étant donné par ses points.':
+    'Irregular backfill: the slope β must be zero, the backfill being given by its points.',
+  "Coins d'essai : aucun coin valide.":
+    'Trial wedges: no valid wedge.',
+  'Les points du terre-plein doivent être des nombres (m).':
+    'The backfill points must be numbers (m).',
+  "Les points du terre-plein doivent être derrière l'angle arrière de la tête, abscisses croissantes (m).":
+    'The backfill points must be behind the rear top corner, with increasing abscissae (m).',
+  'Les points du terre-plein doivent être au-dessus de la base du mur (m).':
+    'The backfill points must be above the wall base (m).',
+  "Terre-plein irrégulier : poussée et points d'application par les coins d'essai plans issus du talon (sol sans cohésion).":
+    'Irregular backfill: earth pressure and points of application by plane trial wedges from the heel (cohesionless soil).',
   "La pente du terre-plein doit être comprise entre 0 et φ' (°).":
     "The backfill slope must be between 0 and φ' (°).",
   'La tête dépasse en avant du pied : réduire la largeur en tête ou le déport du dos (m).':

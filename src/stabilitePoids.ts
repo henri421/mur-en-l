@@ -17,7 +17,7 @@ const NB_BANDES = 24;
 
 /** Modele de Bishop du mur poids pour une combinaison. */
 export function donneesBishopPoids(d: DonneesMurPoids | DonneesMurPoids2e, cb: CombinaisonStabilite): DonneesBishop {
-  const g = analyserContour(d.contour, d.remblai.beta);
+  const g = analyserContour(d.contour, d.remblai.beta, d.remblai.terrain);
   const H = g.H;
   const X = 3 * H;
   const p = d.fondation.portance;
@@ -33,7 +33,12 @@ export function donneesBishopPoids(d: DonneesMurPoids | DonneesMurPoids2e, cb: C
   const k = d.contour.findIndex((q) => q.x === g.tete.x && q.z === g.tete.z);
   const face = d.contour.slice(k + 1).filter((q) => q.z > D + 1e-9).reverse();
   const bruts: Point[] = [{ x: -X, y: D }, { x: avant(D), y: D }, ...face.map((q) => ({ x: q.x, y: q.z })), { x: g.tete.x, y: H }];
-  bruts.push({ x: g.B + X, y: H + (g.B + X - g.tete.x) * tanBeta });
+  const terrain = d.remblai.terrain ?? [];
+  if (terrain.length > 0) {
+    for (const q of terrain) bruts.push({ x: q.x, y: q.z });
+    const fin = terrain[terrain.length - 1];
+    bruts.push({ x: Math.max(g.B + X, fin.x + H), y: fin.z });
+  } else bruts.push({ x: g.B + X, y: H + (g.B + X - g.tete.x) * tanBeta });
   const profil: Point[] = [];
   for (const pt of bruts) {
     const prec = profil[profil.length - 1];
@@ -41,6 +46,7 @@ export function donneesBishopPoids(d: DonneesMurPoids | DonneesMurPoids2e, cb: C
     profil.push(prec && pt.x <= prec.x ? { x: prec.x + 0.01, y: pt.y } : pt);
   }
 
+  const xF = profil[profil.length - 1].x;
   const remblai: CoucheTalus = { nom: 'remblai', base: 0, gamma: d.remblai.gamma, gammaSat: d.remblai.gamma, drainage: 'draine', phi: d.remblai.phi * RAD, c: 0 };
   const gammaF = p.mode === 'annexeD' ? p.gamma : d.remblai.gamma;
   const fondation: CoucheTalus = { nom: 'fondation', base: -X, gamma: gammaF, gammaSat: gammaF, drainage: 'draine', phi: d.fondation.phi * RAD, c: p.mode === 'annexeD' ? p.c : 0 };
@@ -55,7 +61,7 @@ export function donneesBishopPoids(d: DonneesMurPoids | DonneesMurPoids2e, cb: C
     const xb = arriere(zm);
     if (xa > -X) zones.push({ xMin: -X, xMax: xa, yMin: z0, couche: fondation });
     zones.push({ xMin: xa, xMax: xb, yMin: z0, couche: beton });
-    if (xb < g.B + X) zones.push({ xMin: xb, xMax: g.B + X, yMin: z0, couche: remblai });
+    if (xb < xF) zones.push({ xMin: xb, xMax: xF, yMin: z0, couche: remblai });
   }
   return {
     profil,
@@ -63,7 +69,7 @@ export function donneesBishopPoids(d: DonneesMurPoids | DonneesMurPoids2e, cb: C
     zones,
     piezo: null,
     gammaW: 9.81,
-    bandes: d.remblai.q > 0 ? [{ x0: g.tete.x, x1: g.B + X, q: d.remblai.q, nature: 'Q' }] : [],
+    bandes: d.remblai.q > 0 ? [{ x0: g.tete.x, x1: xF, q: d.remblai.q, nature: 'Q' }] : [],
     combinaison: cb,
     nbTranches: 100,
   };

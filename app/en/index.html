@@ -177,6 +177,11 @@
               <span>Wall unit weight γ<sub>wall</sub> (kN/m³)</span>
               <input type="text" inputmode="decimal" data-champ="gammaMur" />
             </label>
+            <label>
+              <span>Irregular backfill: points “dx z ; dx z” (m)</span>
+              <input type="text" data-champ="terrainPoids" placeholder="2 0,7 ; 9 0,7" />
+            </label>
+            <p class="note">Empty: plane slope at β. Otherwise, dx behind the rear top corner and z above the top, extended horizontally beyond the last point; replaces β, earth pressure by trial wedges.</p>
             <p class="note">
               Plinth of width B, then a shaft with straight faces; the back starts at the heel or set back. Coulomb earth pressure on the virtual back from the heel to the rear top corner.
             </p>

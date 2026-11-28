@@ -25,7 +25,7 @@
  *    C'est la methode classique ; l'EN 1996 (outil Maconnerie) ou l'EN 1992 en beton non arme restent
  *    a faire a part pour une justification reglementaire du corps du mur.
  */
-import { combinaisonsStabilite1g, combinaisonsStabilite2g, kCoulomb, kRankine, profil1g, profil2g, type Cercle } from 'sol-ec7';
+import { coinCritique, combinaisonsStabilite1g, combinaisonsStabilite2g, kCoulomb, kRankine, repartitionCoin, profil1g, profil2g, type Cercle } from 'sol-ec7';
 import { stabilitePoidsCombinaison } from './stabilitePoids';
 import type { ResultatStabiliteMur } from './stabilite';
 import { combinaisons, verifierProfil, type Approche, type Combinaison, type ProfilMur } from './profil';
@@ -55,6 +55,12 @@ export interface RemblaiPoids {
   beta: number;
   /** Surcharge variable sur le terre-plein (kPa, projection horizontale). */
   q: number;
+  /**
+   * Terre-plein irregulier (optionnel) : points (x ; z) du repere du mur derriere l'angle arriere de
+   * la tete, x croissants, prolonge horizontalement au-dela du dernier. La tete est le premier point
+   * implicite. Poussee alors par les coins d'essai (sol-ec7) ; beta doit etre nul.
+   */
+  terrain?: PointMur[];
 }
 
 export interface JointsPoids {
@@ -335,7 +341,7 @@ export function coupesHorizontales(p: PointMur[], z0: number): number[] {
 }
 
 /** Verifie le contour et en tire l'ecran fictif, le poids du mur et celui du sol sur le dos. */
-export function analyserContour(contour: PointMur[], betaDeg = 0): GeometriePoids {
+export function analyserContour(contour: PointMur[], betaDeg = 0, terrain: PointMur[] = []): GeometriePoids {
   if (!Array.isArray(contour) || contour.length < 3) throw new Error('Le contour du mur doit avoir au moins trois sommets.');
   for (const p of contour) {
     if (!(Number.isFinite(p.x) && Number.isFinite(p.z))) throw new Error('Les sommets du contour doivent être des nombres (m).');
@@ -367,10 +373,18 @@ export function analyserContour(contour: PointMur[], betaDeg = 0): GeometriePoid
   const tanL = (tete.x - B) / H;
   const incline = p.every((q) => q.x <= B + q.z * tanL + 1e-7);
   if (!incline && !p.every((q) => q.x <= B + 1e-7)) throw new Error("Le mur dépasse en arrière du talon : forme non traitée (le talon doit être le point le plus en arrière).");
-  const hEcran = incline ? H : H + (B - tete.x) * Math.tan(betaDeg * RAD);
-  // Sol entre le dos (talon -> tete, sens du contour) et l'ecran fictif.
+  let prec = tete;
+  for (const q of terrain) {
+    if (!(Number.isFinite(q.x) && Number.isFinite(q.z))) throw new Error('Les points du terre-plein doivent être des nombres (m).');
+    if (!(q.x > prec.x + EPS)) throw new Error("Les points du terre-plein doivent être derrière l'angle arrière de la tête, abscisses croissantes (m).");
+    if (!(q.z > 0)) throw new Error('Les points du terre-plein doivent être au-dessus de la base du mur (m).');
+    prec = q;
+  }
+  const hEcran = incline ? H : terrain.length > 0 ? cote([tete, ...terrain], B) : H + (B - tete.x) * Math.tan(betaDeg * RAD);
+  // Sol entre le dos (talon -> tete, sens du contour) et l'ecran fictif ; sous un terre-plein
+  // irregulier, le dessus du sol suit ses points entre la tete et le talon.
   const dos = p.slice(1, k + 1);
-  const polygoneSol = incline || tete.x >= B - EPS ? dos : [...dos, { x: B, z: hEcran }];
+  const polygoneSol = incline || tete.x >= B - EPS ? dos : [...dos, ...terrain.filter((q) => q.x < B - EPS), { x: B, z: hEcran }];
   const sol = polygoneSol.length > 2 ? aireCentre(polygoneSol) : { A: 0, x: 0, z: 0 };
   const aireSol = Math.abs(sol.A);
   for (let i = 1; i < 2 * NB_JOINTS; i += 1) {
@@ -394,6 +408,15 @@ export function analyserContour(contour: PointMur[], betaDeg = 0): GeometriePoid
   };
 }
 
+/** Cote d'une polyligne a x croissants en x, prolongee a l'horizontale aux deux bouts. */
+function cote(l: PointMur[], x: number): number {
+  if (x <= l[0].x) return l[0].z;
+  for (let i = 1; i < l.length; i += 1) {
+    if (x <= l[i].x) return l[i - 1].z + ((l[i].z - l[i - 1].z) * (x - l[i - 1].x)) / (l[i].x - l[i - 1].x);
+  }
+  return l[l.length - 1].z;
+}
+
 // ---------------------------------------------------------------- poussee
 
 /**
@@ -401,6 +424,7 @@ export function analyserContour(contour: PointMur[], betaDeg = 0): GeometriePoid
  * phi et delta en radians.
  */
 function pousseeEcran(g: GeometriePoids, r: RemblaiPoids, phi: number, delta: number, x0: number, z0: number, h: number): PousseePoids {
+  if (r.terrain && r.terrain.length > 0) return pousseeCoins(g, r, phi, delta, x0, z0, h);
   const beta = r.beta * RAD;
   const lambda = g.lambda;
   const K = kCoulomb({ phi, delta, beta, lambda }, 'actif');
@@ -422,6 +446,55 @@ function pousseeEcran(g: GeometriePoids, r: RemblaiPoids, phi: number, delta: nu
   };
 }
 
+/** Points du terre-plein dans le repere de l'ecran (pied de l'ecran a l'origine), tete en premier. */
+function terrainEcran(g: GeometriePoids, r: RemblaiPoids, x0: number, z0: number, h: number): { x: number; y: number }[] {
+  const haut = { x: h * Math.tan(g.lambda), y: h };
+  const derriere = (r.terrain ?? []).map((q) => ({ x: q.x - x0, y: q.z - z0 })).filter((q) => q.x > haut.x + EPS);
+  return [haut, ...derriere];
+}
+
+/**
+ * Terre-plein irregulier : poussee des terres et de la surcharge par les coins d'essai plans issus du
+ * pied de l'ecran (sol-ec7, `coinCritique`), points d'application par la repartition des coins
+ * (`repartitionCoin`). La surcharge est la difference des poussees avec et sans q.
+ */
+function pousseeCoins(g: GeometriePoids, r: RemblaiPoids, phi: number, delta: number, x0: number, z0: number, h: number): PousseePoids {
+  const lambda = g.lambda;
+  const terrain = terrainEcran(g, r, x0, z0, h);
+  const xLoin = terrain[terrain.length - 1].x + 20 * Math.max(h, 1);
+  const base = { H: h, lambda, terrain, gamma: r.gamma, phi, c: 0, delta, mode: 'actif' as const };
+  const avecQ = r.q > 0 ? { ...base, bandes: [{ x0: terrain[0].x, x1: xLoin, q: r.q }] } : base;
+  const cG = coinCritique(base);
+  const cT = r.q > 0 ? coinCritique(avecQ) : cG;
+  const P_G = cG.P;
+  const P_Q = Math.max(0, cT.P - cG.P);
+  const rG = repartitionCoin(base, 20);
+  const rT = r.q > 0 ? repartitionCoin(avecQ, 20) : rG;
+  const zG = h - rG.zPh;
+  const PhQ = rT.PhTotal - rG.PhTotal;
+  const zQ = PhQ > 1e-9 ? h - (rT.PhTotal * rT.zPh - rG.PhTotal * rG.zPh) / PhQ : h / 2;
+  const ch = Math.cos(lambda - delta);
+  const cv = Math.sin(delta - lambda);
+  const tanL = Math.tan(lambda);
+  return {
+    K: h > 0 ? (2 * P_G) / (r.gamma * h * h) : 0,
+    P_G,
+    P_Q,
+    P_Gh: P_G * ch,
+    P_Gv: P_G * cv,
+    P_Qh: P_Q * ch,
+    P_Qv: P_Q * cv,
+    pointG: { x: x0 + zG * tanL, z: z0 + zG },
+    pointQ: { x: x0 + zQ * tanL, z: z0 + zQ },
+  };
+}
+
+/** Le meme mur vu depuis la partie au-dessus d'un joint : terre-plein decale dans son repere. */
+function remblaiDecale(r: RemblaiPoids, dx: number, dz: number): RemblaiPoids {
+  // Un point du terre-plein sous le joint est ramene juste au-dessus (partie superieure seule).
+  return r.terrain ? { ...r, terrain: r.terrain.map((q) => ({ x: q.x - dx, z: Math.max(q.z - dz, 1e-3) })) } : r;
+}
+
 function pousseeMur(g: GeometriePoids, r: RemblaiPoids, phi: number, delta: number): PousseePoids {
   return pousseeEcran(g, r, phi, delta, g.B, 0, g.hEcran);
 }
@@ -434,7 +507,7 @@ function deltaCalcul(deltaDeg: number, gPhi: number): number {
 // ---------------------------------------------------------------- verifications
 
 function verifierDonnees(d: DonneesMurPoids | DonneesMurPoids2e): GeometriePoids {
-  const g = analyserContour(d.contour, d.remblai.beta);
+  const g = analyserContour(d.contour, d.remblai.beta, d.remblai.terrain);
   positif(d.gammaMur, 'Le poids volumique du mur', 'kN/m3');
   const r = d.remblai;
   positif(r.gamma, 'Le poids volumique du remblai', 'kN/m3');
@@ -443,6 +516,9 @@ function verifierDonnees(d: DonneesMurPoids | DonneesMurPoids2e): GeometriePoids
   if (!(Number.isFinite(r.beta) && r.beta >= 0 && r.beta < r.phi)) throw new Error("La pente du terre-plein doit être comprise entre 0 et φ' (°).");
   positifOuNul(r.q, 'La surcharge', 'kPa');
   if (!(Math.cos(r.beta * RAD + g.lambda) > 0.05)) throw new Error("Écran fictif et terre-plein presque parallèles : forme non traitée.");
+  if (r.terrain && r.terrain.length > 0 && r.beta !== 0) {
+    throw new Error('Terre-plein irrégulier : la pente β doit être nulle, le terre-plein étant donné par ses points.');
+  }
   const f = d.fondation;
   if (!(Number.isFinite(f.phi) && f.phi > 0 && f.phi < 90)) throw new Error("L'angle de frottement du sol d'assise doit être dans ]0 ; 90[ (°).");
   positif(f.deltaSurPhi, 'Le rapport delta/phi de la base', '-');
@@ -648,8 +724,9 @@ export function verifierJoints(d: DonneesMurPoids | DonneesMurPoids2e): JointPoi
       const xs = coupesHorizontales(contour, zc);
       const xAvant = xs[0];
       const xArriere = xs[xs.length - 1];
-      const gj = analyserContour(partieAuDessus(contour, zc), d.remblai.beta);
-      const { V: N, H: T, M } = actionsCaracteristiques(d, gj, true, false);
+      const dj = d.remblai.terrain ? { ...d, remblai: remblaiDecale(d.remblai, xAvant, zc) } : d;
+      const gj = analyserContour(partieAuDessus(contour, zc), d.remblai.beta, dj.remblai.terrain);
+      const { V: N, H: T, M } = actionsCaracteristiques(dj, gj, true, false);
       const b = gj.B;
       const e = N > 0 ? M / N : Infinity;
       const ae = Math.abs(e);
@@ -715,6 +792,9 @@ function conclure(
         ? "Dos non plan : poussée sur l'écran fictif vertical au droit du talon, sol au-dessus du dos compté comme poids, δ saisi appliqué sur l'écran."
         : "Dos non plan : poussée sur l'écran fictif du talon à l'angle arrière de la tête, sol entre l'écran et le dos compté comme poids, δ saisi appliqué sur l'écran.",
     );
+  }
+  if (d.remblai.terrain && d.remblai.terrain.length > 0) {
+    avertissements.push("Terre-plein irrégulier : poussée et points d'application par les coins d'essai plans issus du talon (sol sans cohésion).");
   }
   avertissements.push('Joints : méthode classique en contraintes admissibles (actions caractéristiques) ; justification du corps du mur selon l’EN 1996 ou l’EN 1992 à faire à part.');
   return {

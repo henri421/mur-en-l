@@ -63,6 +63,8 @@ export interface Saisie {
   fAdm: string;
   tanPhiJoint: string;
   FminJoint: string;
+  /** Terre-plein irregulier du mur poids : « dx z ; dx z », derriere l'angle arriere de la tete ; vide si plan. */
+  terrainPoids: string;
   /** Coefficients globaux facultatifs, methode classique (lot G4). */
   methodeClassique: boolean;
   FminRenversement: string;
@@ -131,6 +133,7 @@ export function saisieParDefaut(): Saisie {
     fAdm: '8',
     tanPhiJoint: '0,7',
     FminJoint: '1,5',
+    terrainPoids: '',
     methodeClassique: false,
     FminRenversement: '2',
     FminGlissement: '1,5',
@@ -378,6 +381,23 @@ function lireStabilite(s: Saisie): { cercle: { xc: number; yc: number; R: number
   return s.modeCercle === 'impose' ? { cercle: { xc: nb(s.xc, 'x_c'), yc: nb(s.yc, 'y_c'), R: nb(s.R, 'R') } } : { cercle: null };
 }
 
+/**
+ * Terre-plein irregulier : « dx z ; dx z » (m), dx en arriere de l'angle arriere de la tete, z au-dessus
+ * de la tete ; rendu en points du repere du mur. Vide : terre-plein plan.
+ */
+export function lireTerrainPoids(brut: string, tete: { x: number; z: number }): { x: number; z: number }[] {
+  const libelle = champ('terre-plein irrégulier', 'irregular backfill');
+  return brut
+    .split(';')
+    .map((t) => t.trim())
+    .filter((t) => t !== '')
+    .map((t) => {
+      const v = t.split(/\s+/);
+      if (v.length !== 2) throw new Refus(textes().messages.nombreAttendu(libelle, t));
+      return { x: tete.x + nb(v[0], libelle), z: tete.z + nb(v[1], libelle) };
+    });
+}
+
 /** Convertit la saisie du mur poids ; refuse en nommant le premier champ illisible. */
 export function lireSaisiePoids(s: Saisie): LecturePoids {
   try {
@@ -410,6 +430,9 @@ export function lireSaisiePoids(s: Saisie): LecturePoids {
             D: nb(s.D, 'D'),
           };
     const stabilitePoids = lireStabilite(s);
+    const H = Math.max(...contour.map((q) => q.z));
+    const tete = contour.filter((q) => Math.abs(q.z - H) < 1e-9).reduce((a, q) => (q.x > a.x ? q : a));
+    const terrain = lireTerrainPoids(s.terrainPoids, tete);
     const communes = {
       contour,
       gammaMur: nb(s.gammaMur, champ('γ_mur', 'γ_wall')),
@@ -417,8 +440,9 @@ export function lireSaisiePoids(s: Saisie): LecturePoids {
         gamma: nb(s.gamma, 'γ'),
         phi: nb(s.phi, "φ'_k"),
         delta: nb(s.deltaDos, champ('δ sur le dos', 'δ on the back')),
-        beta: nb(s.beta, champ('inclinaison du talus β', 'slope inclination β')),
+        beta: terrain.length > 0 ? 0 : nb(s.beta, champ('inclinaison du talus β', 'slope inclination β')),
         q: nb(s.q, 'q'),
+        ...(terrain.length > 0 ? { terrain } : {}),
       },
       fondation: { phi: phiBase, deltaSurPhi: nb(s.deltaSurPhi, "δ_k / φ'_k"), portance, ...(butee !== 0 ? { butee: butee / 100 } : {}) },
       joints: {
@@ -512,6 +536,7 @@ export function relire(contenu: string): Saisie {
     fAdm: texteOu(brut.fAdm, d.fAdm),
     tanPhiJoint: texteOu(brut.tanPhiJoint, d.tanPhiJoint),
     FminJoint: texteOu(brut.FminJoint, d.FminJoint),
+    terrainPoids: texteOu(brut.terrainPoids, d.terrainPoids),
     methodeClassique: brut.methodeClassique === true,
     FminRenversement: texteOu(brut.FminRenversement, d.FminRenversement),
     FminGlissement: texteOu(brut.FminGlissement, d.FminGlissement),

@@ -180,6 +180,10 @@ export function blocEntreesPoids(c: CalculPoids): BlocResultat {
     l('f_adm', L('contrainte admissible des joints', 'allowable joint stress'), `${aff(d.joints.fAdm, 1)} MPa`),
     l('tan phi_j', L('frottement des joints', 'joint friction'), aff(d.joints.tanPhi, 2)),
   ];
+  if (d.remblai.terrain && d.remblai.terrain.length > 0) {
+    const t = d.remblai.terrain;
+    lignes.push(l(L('terre-plein', 'backfill'), L('points du terre-plein (x ; z)', 'backfill points (x ; z)'), t.map((p) => `(${aff(p.x, 2)} ; ${aff(p.z, 2)})`).join(' ')));
+  }
   if (d.stabilite) {
     const k = d.stabilite.cercle;
     lignes.push(
@@ -263,9 +267,11 @@ export function coupePoids(c: CalculPoids, r: ResultatPoids): string {
   const gouv = r.stabilite && r.stabilite.length > 0 ? pire(r.stabilite, (s) => s.taux) : null;
   const k = gouv && [gouv.cercle.xc, gouv.cercle.yc, gouv.cercle.R].every(Number.isFinite) ? gouv.cercle : null;
   const xMin = k ? Math.min(-1, Math.max(k.xc - k.R, -3 * g.H) - 0.3) : -1;
-  const xMax = k ? Math.max(g.B + ext, Math.min(k.xc + k.R, g.B + 3 * g.H) + 0.3) : g.B + ext;
+  const pts0 = d.remblai.terrain ?? [];
+  const xTerrain = pts0.length ? Math.min(pts0[pts0.length - 1].x + 1, g.B + 3 * g.H) : -Infinity;
+  const xMax = Math.max(k ? Math.max(g.B + ext, Math.min(k.xc + k.R, g.B + 3 * g.H) + 0.3) : g.B + ext, xTerrain);
   const zMin = k ? Math.min(-0.8, k.yc - k.R - 0.3) : -0.8;
-  const zMax = Math.max(g.hEcran + ext * Math.tan(beta), g.H + 0.15 * g.H) + 0.6;
+  const zMax = Math.max(g.hEcran + ext * Math.tan(beta), g.H + 0.15 * g.H, ...pts0.map((q) => q.z)) + 0.6;
   const W = 560;
   const echelle = Math.min((W - 40) / (xMax - xMin), 420 / (zMax - zMin));
   const X = (x: number): number => 20 + (x - xMin) * echelle;
@@ -273,7 +279,10 @@ export function coupePoids(c: CalculPoids, r: ResultatPoids): string {
   const Ht = Math.round(Z(zMin) + 20);
   const pts = (l: { x: number; z: number }[]): string => l.map((p) => `${X(p.x).toFixed(1)},${Z(p.z).toFixed(1)}`).join(' ');
   const t = g.tete;
-  const terrain = [{ x: t.x, z: t.z }, { x: xMax, z: t.z + (xMax - t.x) * Math.tan(beta) }, { x: xMax, z: zMin }, { x: g.B, z: zMin }, { x: g.B, z: 0 }];
+  const dessus = pts0.length
+    ? [...pts0.filter((q) => q.x < xMax), { x: xMax, z: pts0.reduce((z, q) => (q.x <= xMax ? q.z : z), t.z) }]
+    : [{ x: xMax, z: t.z + (xMax - t.x) * Math.tan(beta) }];
+  const terrain = [{ x: t.x, z: t.z }, ...dessus, { x: xMax, z: zMin }, { x: g.B, z: zMin }, { x: g.B, z: 0 }];
   const D = d.fondation.portance.mode === 'annexeD' ? d.fondation.portance.D : 0;
   const devant = [{ x: xMin, z: D }, { x: 0, z: D }, { x: 0, z: zMin }, { x: xMin, z: zMin }];
   const sousBase = [{ x: 0, z: 0 }, { x: g.B, z: 0 }, { x: g.B, z: zMin }, { x: 0, z: zMin }];
