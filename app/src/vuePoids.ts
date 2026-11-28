@@ -46,6 +46,7 @@ function clauses(g2: boolean) {
     portance: g2 ? 'EN 1997-3 §5.6.3, B.4' : 'EN 1997-1 §6.5.2, D',
     excentricite: g2 ? 'EN 1997-3 tab. 5.3' : 'EN 1997-1 §6.5.4',
     joints: L('méthode classique, contraintes admissibles', 'classical method, allowable stresses'),
+    stabilite: g2 ? 'EN 1997-3 §4.6.3' : L('Bishop simplifié · EN 1997-1 §11.5.1', 'Simplified Bishop · EN 1997-1 §11.5.1'),
   };
 }
 
@@ -111,6 +112,25 @@ export function verdictsPoidsHtml(r: ResultatPoids): string {
             'jointGlissement',
           ),
         ].join('');
+  const stabilite =
+    r.stabilite == null
+      ? ''
+      : `<section class="groupe-verdicts" data-groupe="stabilite"><h2>${L('Stabilité générale', 'Overall stability')}</h2>` +
+        r.stabilite
+          .map((s) =>
+            carte(
+              `${L('Stabilité générale', 'Overall stability')} · ${phrase(s.nom)}`,
+              c.stabilite,
+              s.taux,
+              `F = ${aff(s.F, 2)}, ${L('cercle', 'circle')} (${sym('x_c')} ; ${sym('y_c')}) = (${aff(s.cercle.xc, 2)} ; ${aff(s.cercle.yc, 2)}) m, ${sym('R')} = ${aff(s.cercle.R, 2)} m`,
+              'stabilite',
+            ),
+          )
+          .join('') +
+        `<p class="note">${L(
+          'Cercle de Bishop simplifié passant sous le mur ; le mur est un matériau très résistant, le cercle ne le traverse pas.',
+          'Simplified Bishop circle passing under the wall; the wall is a very strong material, the circle does not cross it.',
+        )}</p></section>`;
   const global =
     r.global == null
       ? ''
@@ -131,6 +151,7 @@ export function verdictsPoidsHtml(r: ResultatPoids): string {
     `<p class="motif">${phrase(r.motif)}</p>` +
     `<section class="groupe-verdicts" data-groupe="externe"><h2>${L('Stabilité externe', 'External stability')}</h2>${externe}</section>` +
     `<section class="groupe-verdicts" data-groupe="interne"><h2>${L('Stabilité interne (joints)', 'Internal stability (joints)')}</h2>${interne}</section>` +
+    stabilite +
     global +
     (r.avertissements.length ? `<ul class="avertissements">${r.avertissements.map((a) => `<li>${messageDErreur(a)}</li>`).join('')}</ul>` : '')
   );
@@ -159,6 +180,16 @@ export function blocEntreesPoids(c: CalculPoids): BlocResultat {
     l('f_adm', L('contrainte admissible des joints', 'allowable joint stress'), `${aff(d.joints.fAdm, 1)} MPa`),
     l('tan phi_j', L('frottement des joints', 'joint friction'), aff(d.joints.tanPhi, 2)),
   ];
+  if (d.stabilite) {
+    const k = d.stabilite.cercle;
+    lignes.push(
+      l(
+        L('cercle', 'circle'),
+        L('stabilité générale', 'overall stability'),
+        k === null ? L('recherche du cercle critique', 'critical circle search') : `${L('cercle imposé', 'imposed circle')} x_c = ${aff(k.xc, 2)} m ; y_c = ${aff(k.yc, 2)} m ; R = ${aff(k.R, 2)} m`,
+      ),
+    );
+  }
   return { titre: L('Entrées', 'Inputs'), lignes, note: null };
 }
 
@@ -204,6 +235,15 @@ export function blocsResultatPoids(r: ResultatPoids): BlocResultat[] {
       note: L('Actions caractéristiques ; partie au-dessus du joint traitée comme un mur poids.', 'Characteristic actions; the part above the joint is treated as a gravity wall.'),
     },
   ];
+  if (r.stabilite) {
+    blocs.push({
+      titre: L('Stabilité générale', 'Overall stability'),
+      lignes: r.stabilite.map((s) =>
+        l('F', phrase(s.nom), `${aff(s.F, 2)} · ${L('cercle', 'circle')} (${aff(s.cercle.xc, 2)} ; ${aff(s.cercle.yc, 2)}) R = ${aff(s.cercle.R, 2)} m · ${tauxAffiche(s.taux)}`),
+      ),
+      note: L('Bishop simplifié, coefficients partiels de la combinaison.', 'Simplified Bishop, partial factors of the combination.'),
+    });
+  }
   if (r.global) {
     blocs.push({
       titre: L('Méthode classique', 'Classical method'),
@@ -220,9 +260,11 @@ export function coupePoids(c: CalculPoids, r: ResultatPoids): string {
   const d = c.donnees;
   const beta = (d.remblai.beta * Math.PI) / 180;
   const ext = Math.max(2, 0.8 * g.H);
-  const xMin = -1;
-  const xMax = g.B + ext;
-  const zMin = -0.8;
+  const gouv = r.stabilite && r.stabilite.length > 0 ? pire(r.stabilite, (s) => s.taux) : null;
+  const k = gouv && [gouv.cercle.xc, gouv.cercle.yc, gouv.cercle.R].every(Number.isFinite) ? gouv.cercle : null;
+  const xMin = k ? Math.min(-1, Math.max(k.xc - k.R, -3 * g.H) - 0.3) : -1;
+  const xMax = k ? Math.max(g.B + ext, Math.min(k.xc + k.R, g.B + 3 * g.H) + 0.3) : g.B + ext;
+  const zMin = k ? Math.min(-0.8, k.yc - k.R - 0.3) : -0.8;
   const zMax = Math.max(g.hEcran + ext * Math.tan(beta), g.H + 0.15 * g.H) + 0.6;
   const W = 560;
   const echelle = Math.min((W - 40) / (xMax - xMin), 420 / (zMax - zMin));
@@ -257,6 +299,11 @@ export function coupePoids(c: CalculPoids, r: ResultatPoids): string {
     ? `<line class="rappel" x1="${X(j.xAvant)}" y1="${Z(j.z)}" x2="${X(j.xArriere)}" y2="${Z(j.z)}" />` +
       `<text class="bras" x="${(X(j.xAvant) + 4).toFixed(1)}" y="${(Z(j.z) - 3).toFixed(1)}">${L('joint', 'joint')} z = ${aff(j.z, 2)} m</text>`
     : '';
+  const cercle = k
+    ? `<clipPath id="mp-cadre"><rect x="${X(xMin)}" y="${Z(zMax)}" width="${(xMax - xMin) * echelle}" height="${(zMax - zMin) * echelle}" /></clipPath>` +
+      `<circle class="cercle-glissement" clip-path="url(#mp-cadre)" cx="${X(k.xc).toFixed(1)}" cy="${Z(k.yc).toFixed(1)}" r="${(k.R * echelle).toFixed(1)}" />` +
+      `<text class="bras" x="${(X(k.xc) + 4).toFixed(1)}" y="${(Z(k.yc) - 4).toFixed(1)}">F = ${aff(gouv!.F, 2)}</text>`
+    : '';
   const sol = g.polygoneSol.length > 2 ? `<polygon class="terrain" points="${pts([...g.polygoneSol])}" />` : '';
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${Ht}" width="${W}" height="${Ht}" role="img" aria-label="${L('Coupe du mur poids', 'Gravity wall section')}">` +
@@ -269,6 +316,7 @@ export function coupePoids(c: CalculPoids, r: ResultatPoids): string {
     fleche +
     resultante +
     joint +
+    cercle +
     `<text class="cote" x="${X(g.B / 2)}" y="${Ht - 4}" text-anchor="middle">B = ${aff(g.B, 2)} m</text>` +
     `<text class="cote" x="${X(xMin) + 2}" y="${Z(g.H) + 4}">H = ${aff(g.H, 2)} m</text>` +
     `</svg>`
@@ -303,6 +351,7 @@ export function notePoids(c: CalculPoids, r: ResultatPoids, cartouche: { projet:
     v(`${L('Joint, compression', 'Joint, compression')} · z = ${aff(r.interne.compression.z, 2)} m`, cl.joints, r.interne.compression.tauxCompression);
     v(`${L('Joint, glissement', 'Joint, sliding')} · z = ${aff(r.interne.glissement.z, 2)} m`, cl.joints, r.interne.glissement.tauxGlissement);
   }
+  for (const s of r.stabilite ?? []) v(`${L('Stabilité générale', 'Overall stability')} · ${phrase(s.nom)}`, cl.stabilite, s.taux);
   for (const f of r.global ?? []) v(`${L('Méthode classique', 'Classical method')} · ${f.nom}`, L('coefficient global', 'global factor'), f.taux);
   return {
     cartouche: {

@@ -25,7 +25,9 @@
  *    C'est la methode classique ; l'EN 1996 (outil Maconnerie) ou l'EN 1992 en beton non arme restent
  *    a faire a part pour une justification reglementaire du corps du mur.
  */
-import { kCoulomb, kRankine } from 'sol-ec7';
+import { combinaisonsStabilite1g, combinaisonsStabilite2g, kCoulomb, kRankine, profil1g, profil2g, type Cercle } from 'sol-ec7';
+import { stabilitePoidsCombinaison } from './stabilitePoids';
+import type { ResultatStabiliteMur } from './stabilite';
 import { combinaisons, verifierProfil, type Approche, type Combinaison, type ProfilMur } from './profil';
 import { combinaisons2e, verifierProfil2e, type Approche2e, type ClasseConsequences, type Profil2e } from './profil2e';
 import { phiCalcul, portanceDrainee, portanceDrainee2e, type ResultatPortance } from './sol';
@@ -72,6 +74,8 @@ export interface DonneesMurPoids {
   fondation: Fondation;
   joints: JointsPoids;
   approche: Approche;
+  /** Stabilite generale : absente, non calculee ; cercle null, recherche du cercle critique. */
+  stabilite?: { cercle: Cercle | null };
 }
 
 export interface DonneesMurPoids2e extends Omit<DonneesMurPoids, 'approche'> {
@@ -214,6 +218,8 @@ export interface ResultatMurPoids {
   interne: { traction: JointPoids; compression: JointPoids; glissement: JointPoids } | null;
   tauxExterne: number;
   tauxInterne: number;
+  /** Stabilite generale par combinaison ; null si elle n'est pas demandee. */
+  stabilite: ResultatStabiliteMur[] | null;
   verdict: 'conforme' | 'non-conforme';
   motif: string;
   avertissements: string[];
@@ -318,7 +324,7 @@ function decouperAuDessus(p: PointMur[], z0: number): PointMur[] {
 }
 
 /** Abscisses ou le contour coupe la droite z = z0, triees. */
-function coupesHorizontales(p: PointMur[], z0: number): number[] {
+export function coupesHorizontales(p: PointMur[], z0: number): number[] {
   const xs: number[] = [];
   for (let i = 0; i < p.length; i += 1) {
     const a = p[i];
@@ -723,6 +729,7 @@ function conclure(
     interne,
     tauxExterne: max(lignesExt)[1],
     tauxInterne: lignesInt.length ? max(lignesInt)[1] : 0,
+    stabilite: null,
     verdict: ok ? 'conforme' : 'non-conforme',
     motif: `${ok ? 'Vérifications satisfaites' : 'Vérifications non satisfaites'} : taux maximal ${nombreAffiche(tMax)} (${nom}).`,
     avertissements,
@@ -757,7 +764,8 @@ export function verifierMurPoids(d: DonneesMurPoids, profil: ProfilMur): Resulta
   const e = excentriciteCar(d, g, true);
   const excentricite = { e, limite: g.B / 3, taux: Math.abs(e) / (g.B / 3), noyauCentral: Math.abs(e) <= g.B / 6 };
   const res = combinaisons(d.approche, profil).map((c) => calculerCombinaison(d, g, c, REGLES_1RE));
-  return conclure('1re', d, g, renv, excentricite, res, []);
+  const r = conclure('1re', d, g, renv, excentricite, res, []);
+  return d.stabilite ? avecStabilite(r, combinaisonsStabilite1g(d.approche, profil1g()).map((cb) => stabilitePoidsCombinaison(d, cb, d.stabilite!.cercle))) : r;
 }
 
 /**
@@ -793,5 +801,21 @@ export function verifierMurPoids2e(d: DonneesMurPoids2e, profil: Profil2e): Resu
   const res = combinaisons2e(d.approche, d.consequences, profil).map((c) => calculerCombinaison(d, g, c, regles2e(d)));
   const avertissements: string[] = [];
   if (!d.dimensionsControlees) avertissements.push('Largeur de calcul de la portance réduite de 0,1 m (EN 1997-3 §5.6.3).');
-  return conclure('2e', d, g, renv, excentricite, res, avertissements);
+  const r = conclure('2e', d, g, renv, excentricite, res, avertissements);
+  return d.stabilite ? avecStabilite(r, combinaisonsStabilite2g(d.consequences, profil2g()).map((cb) => stabilitePoidsCombinaison(d, cb, d.stabilite!.cercle))) : r;
+}
+
+/** Ajoute la stabilite generale au resultat : elle compte dans le taux externe et le verdict. */
+function avecStabilite(r: ResultatMurPoids, stabilite: ResultatStabiliteMur[]): ResultatMurPoids {
+  const pire = stabilite.reduce((a, b) => (b.taux > a.taux ? b : a));
+  const tMax = Math.max(r.tauxExterne, r.tauxInterne);
+  if (!(pire.taux > tMax)) return { ...r, stabilite, tauxExterne: Math.max(r.tauxExterne, pire.taux) };
+  const ok = pire.taux <= 1;
+  return {
+    ...r,
+    stabilite,
+    tauxExterne: pire.taux,
+    verdict: ok ? 'conforme' : 'non-conforme',
+    motif: `${ok ? 'Vérifications satisfaites' : 'Vérifications non satisfaites'} : taux maximal ${nombreAffiche(pire.taux)} (stabilité générale, ${pire.nom}).`,
+  };
 }

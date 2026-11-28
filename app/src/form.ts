@@ -291,18 +291,7 @@ export function lireSaisie(s: Saisie): Lecture {
       ...(butee !== 0 ? { butee: butee / 100 } : {}),
     };
 
-    const stabilite =
-      s.stabilite === true
-        ? s.modeCercle === 'impose'
-          ? {
-              cercle: {
-                xc: nb(s.xc, 'x_c'),
-                yc: nb(s.yc, 'y_c'),
-                R: nb(s.R, 'R'),
-              },
-            }
-          : { cercle: null }
-        : null;
+    const stabilite = lireStabilite(s);
 
     const armatures = {
       fck: nb(s.fck, 'f_ck'),
@@ -383,6 +372,12 @@ export type LecturePoids = { ok: true; calcul: CalculPoids } | { ok: false; mess
 
 export type ResultatPoids = ResultatMurPoids & { global: FacteurGlobal[] | null };
 
+/** Stabilité générale demandée : cercle imposé ou recherche ; null sinon. */
+function lireStabilite(s: Saisie): { cercle: { xc: number; yc: number; R: number } | null } | null {
+  if (s.stabilite !== true) return null;
+  return s.modeCercle === 'impose' ? { cercle: { xc: nb(s.xc, 'x_c'), yc: nb(s.yc, 'y_c'), R: nb(s.R, 'R') } } : { cercle: null };
+}
+
 /** Convertit la saisie du mur poids ; refuse en nommant le premier champ illisible. */
 export function lireSaisiePoids(s: Saisie): LecturePoids {
   try {
@@ -414,6 +409,7 @@ export function lireSaisiePoids(s: Saisie): LecturePoids {
             gamma: nb(s.gammaBase, champ("γ du sol d'assise", 'γ of the bearing soil')),
             D: nb(s.D, 'D'),
           };
+    const stabilitePoids = lireStabilite(s);
     const communes = {
       contour,
       gammaMur: nb(s.gammaMur, champ('γ_mur', 'γ_wall')),
@@ -430,6 +426,7 @@ export function lireSaisiePoids(s: Saisie): LecturePoids {
         tanPhi: nb(s.tanPhiJoint, champ('tan φ des joints', 'tan φ of the joints')),
         Fmin: nb(s.FminJoint, champ('F requis, glissement des joints', 'Required F, joint sliding')),
       },
+      ...(stabilitePoids === null ? {} : { stabilite: stabilitePoids }),
     };
     const global = seuilsGlobauxOu(s);
     if (s.generation !== '2e') {

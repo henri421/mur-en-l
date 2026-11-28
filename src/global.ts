@@ -13,6 +13,7 @@ import { combinaisonsStabilite1g, profil1g, type CombinaisonStabilite } from 'so
 import { verifierMur, type DonneesMur, type DonneesMur2e } from './mur';
 import { stabiliteCombinaison } from './stabilite';
 import { verifierMurPoids, type DonneesMurPoids, type DonneesMurPoids2e } from './poids';
+import { stabilitePoidsCombinaison } from './stabilitePoids';
 
 export type NomGlobal = 'renversement' | 'glissement' | 'portance' | 'stabilite';
 
@@ -84,16 +85,25 @@ export function facteursGlobauxPoids(d: DonneesMurPoids | DonneesMurPoids2e, seu
   for (const nom of ['renversement', 'glissement', 'portance'] as const) {
     if (!(seuils[nom] > 0)) throw new Error(`Le seuil global du ${nom} doit être strictement positif ; valeur saisie : ${seuils[nom]}.`);
   }
-  const r = verifierMurPoids({ ...d, approche: 'DA1' } as DonneesMurPoids, profilUnitaire());
+  const { stabilite: _s, ...sansStabilite } = d;
+  void _s;
+  const r = verifierMurPoids({ ...sansStabilite, approche: 'DA1' } as DonneesMurPoids, profilUnitaire());
   const max = (f: (c: (typeof r.combinaisons)[number]) => number): number => Math.max(...r.combinaisons.map(f));
   const brut: [NomGlobal, number][] = [
     ['renversement', r.renversement.taux],
     ['glissement', max((c) => c.glissement.taux)],
   ];
   if (d.fondation.portance.mode === 'annexeD') brut.push(['portance', max((c) => c.portance.taux)]);
-  return brut.map(([nom, t]) => {
+  const facteurs = brut.map(([nom, t]): FacteurGlobal => {
     const F = t > 0 ? 1 / t : Infinity;
     const taux = seuils[nom as 'renversement'] / F;
     return { nom, F, Fmin: seuils[nom as 'renversement'], taux, conforme: taux <= 1 };
   });
+  if (d.stabilite) {
+    const seuil = seuils.stabilite ?? 1.5;
+    const cb = unitaire(combinaisonsStabilite1g('DA1', profil1g())[0]) as CombinaisonStabilite;
+    const F = stabilitePoidsCombinaison(d, cb, d.stabilite.cercle).F;
+    facteurs.push({ nom: 'stabilite', F, Fmin: seuil, taux: seuil / F, conforme: seuil / F <= 1 });
+  }
+  return facteurs;
 }

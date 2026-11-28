@@ -103,3 +103,26 @@ describe('G2 : pages', () => {
     expect(m).toContain('notePoids');
   });
 });
+
+describe('G2 : stabilité générale du mur poids dans l’interface', () => {
+  it('saisie lue, cartes, cercle dessiné, note, anglais sans reste', () => {
+    for (const langue of ['fr', 'en'] as const) {
+      definirLangue(langue);
+      const { calcul, r } = calculer(poids({ stabilite: true }));
+      expect(calcul.donnees.stabilite).toEqual({ cercle: null });
+      const h = verdictsPoidsHtml(r);
+      expect(h).toContain('data-groupe="stabilite"');
+      expect(coupePoids(calcul, r)).toContain('class="cercle-glissement"');
+      const note = notePoids(calcul, r, CART);
+      expect(note.verifications.length).toBe(2 + 3 * r.combinaisons.length + 3);
+      if (langue === 'en') expect(constatsAffichage(texteVisible(h + noteDeCalculHtml(note, STYLES_TRACE)), { langue: 'en' })).toEqual([]);
+    }
+  });
+  it('cercle imposé relu', () => {
+    const k = calculer(poids({ stabilite: true })).r.stabilite![0].cercle;
+    const f = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
+    const { calcul, r } = calculer(poids({ stabilite: true, modeCercle: 'impose', xc: f(k.xc), yc: f(k.yc), R: f(k.R) }));
+    expect(calcul.donnees.stabilite!.cercle!.R).toBeCloseTo(k.R, 2);
+    expect(Number.isFinite(r.stabilite![0].F)).toBe(true);
+  });
+});

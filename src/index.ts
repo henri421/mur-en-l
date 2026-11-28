@@ -44,6 +44,7 @@ export {
   type ResultatMur,
   type VerifSection,
 } from './mur';
+export { donneesBishopPoids, stabilitePoidsCombinaison } from './stabilitePoids';
 export { facteursGlobaux, facteursGlobauxPoids, profilUnitaire, SEUILS_CLASSIQUES, type FacteurGlobal, type NomGlobal, type SeuilsGlobaux } from './global';
 export {
   analyserContour,
