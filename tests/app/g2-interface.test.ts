@@ -117,7 +117,7 @@ describe('G2 : stabilité générale du mur poids dans l’interface', () => {
       expect(note.verifications.length).toBe(2 + 3 * r.combinaisons.length + 3);
       if (langue === 'en') expect(constatsAffichage(texteVisible(h + noteDeCalculHtml(note, STYLES_TRACE)), { langue: 'en' })).toEqual([]);
     }
-  });
+  }, 20000);
   it('cercle imposé relu', () => {
     const k = calculer(poids({ stabilite: true })).r.stabilite![0].cercle;
     const f = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');

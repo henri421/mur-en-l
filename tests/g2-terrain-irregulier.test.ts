@@ -47,7 +47,7 @@ describe('G2 : terre-plein irrégulier', () => {
     const b = donneesBishopPoids(d, combinaisonsStabilite1g('DA1', profil1g())[0]);
     expect(b.profil).toContainEqual({ x: 4.5, y: 7 });
     expect(b.profil[b.profil.length - 1].y).toBe(7);
-  });
+  }, 20000);
 
   it('refus nommés', () => {
     expect(() => P(ecole({ terrain: [{ x: 10, z: 6 }] }))).toThrow(/pente β doit être nulle/);

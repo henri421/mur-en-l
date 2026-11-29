@@ -95,7 +95,10 @@ export function stabiliteCombinaison(d: DonneesMur, cb: CombinaisonStabilite, ce
     }
     return { nom: cb.nom, cercle, F: r.F, taux: r.taux, conforme: r.taux <= 1 };
   }
-  const t = rechercherCercleCritique(donnees);
+  // Cercle sortant devant l'arete du patin (x <= 0), donc sous le mur : sans cette contrainte, un remblai
+  // sans cohesion sous un talus donne un glissement superficiel (F -> tan φ / tan β), qui releve de la
+  // stabilite du talus et non de celle du mur (meme regle que le mur poids).
+  const t = rechercherCercleCritique(donnees, { xGaucheMax: 0 });
   if (t === null) throw new Error(`Aucun cercle de glissement valide pour la combinaison ${cb.nom} : la recherche n'aboutit pas.`);
   return { nom: cb.nom, cercle: t.cercle, F: t.resultat.F, taux: t.resultat.taux, conforme: t.resultat.taux <= 1 };
 }
