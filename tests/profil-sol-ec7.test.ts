@@ -27,15 +27,13 @@ describe('profil de la 1re generation : valeurs de sol-ec7', () => {
   }
 });
 
-describe('profil de la 2e generation : memes valeurs que sol-ec7', () => {
-  // Les sources different pour gamma_R;N et gamma_R;T (EN 1997-3:2025 tableau 7.2 ici, 5.2 dans
-  // sol-ec7) : question normative ouverte, consignee dans la fiche V0. Seules les valeurs sont liees.
-  const valeurs = (o: unknown): unknown =>
-    o !== null && typeof o === 'object'
-      ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'source' && k !== 'nom' && k !== 'date').map(([k, v]) => [k, valeurs(v)]))
-      : o;
-  it('k_F, k_M, k_R et coefficients (sans gamma_cu)', () => {
-    const { gCuM2: _cu, ...s } = profil2g();
-    expect(valeurs(profil2eRecommande())).toEqual(valeurs(s));
+describe('profil de la 2e generation : valeurs de sol-ec7', () => {
+  it('memes k_F, k_M, k_R et coefficients, valeurs et sources (sans gamma_cu)', () => {
+    const { gCuM2: _cu, ...attendu } = profil2g();
+    expect(profil2eRecommande()).toEqual(attendu);
+  });
+  it('gamma_R;N et gamma_R;T citent le tableau 5.2 de l EN 1997-3:2025', () => {
+    expect(profil2eRecommande().gRN.source).toMatch(/EN 1997-3:2025, tableau 5\.2/);
+    expect(profil2eRecommande().gRT.source).toMatch(/EN 1997-3:2025, tableau 5\.2/);
   });
 });

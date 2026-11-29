@@ -17,6 +17,7 @@
 
 import type { ValeurSourcee } from 'equilibre-statique';
 import type { Combinaison, JeuActions, JeuResistance, JeuSol } from './profil';
+import { profil2g } from 'sol-ec7';
 
 export type Approche2e = 'a+b' | 'c' | 'd';
 export type ClasseConsequences = 'CC1' | 'CC2' | 'CC3';
@@ -42,34 +43,16 @@ export interface Profil2e {
   gRT: ValeurSourcee;
 }
 
-const SOURCE_90 = 'EN 1990:2023, tableau A.1.8, valeur recommandée';
-const SOURCE_97_3 = 'EN 1997-3:2025, tableau 7.2, valeur recommandée';
-
-function parClasse(source: string, cc1: number, cc2: number, cc3: number): Record<ClasseConsequences, ValeurSourcee> {
-  return { CC1: { valeur: cc1, source }, CC2: { valeur: cc2, source }, CC3: { valeur: cc3, source } };
-}
-
+/**
+ * Valeurs recommandees prises dans le moteur geotechnique commun (sol-ec7, `profil2g`), sans
+ * gamma_cu (le mur ne traite pas de sol en conditions non drainees). gamma_R;N et gamma_R;T
+ * citent le tableau 5.2 de l'EN 1997-3:2025, auquel renvoient 7.6.4 et 7.6.5.
+ */
 export function profil2eRecommande(): Profil2e {
-  const v = (valeur: number, source: string): ValeurSourcee => ({ valeur, source });
-  return {
-    nom: 'EN 1990:2023 et EN 1997:2024-2025, valeurs recommandées',
-    date: '2026-11-02',
-    kF: parClasse('EN 1990:2023, tableau A.1.9, valeur recommandée', 0.9, 1.0, 1.1),
-    kM: parClasse('EN 1997-1:2024, tableau 4.9, valeur recommandée', 0.9, 1.0, 1.1),
-    kR: parClasse('EN 1997-1:2024, tableau 4.10, valeur recommandée', 0.9, 1.0, 1.1),
-    gG: v(1.35, SOURCE_90),
-    gQ: v(1.5, SOURCE_90),
-    gG_fav: v(1.0, SOURCE_90),
-    gG_stb_VC2a: v(1.15, SOURCE_90),
-    gG_VC3: v(1.0, SOURCE_90),
-    gQ_VC3: v(1.3, SOURCE_90),
-    gM2: v(1.25, 'EN 1997-1:2024, tableau 4.8, valeur recommandée, jeu M2'),
-    gRN: v(1.4, SOURCE_97_3),
-    gRT: v(1.1, SOURCE_97_3),
-  };
+  const { gCuM2: _cu, ...p } = profil2g();
+  return p;
 }
 
-/** Leve en nommant la premiere valeur non numerique ou sans source. */
 export function verifierProfil2e(p: Profil2e): void {
   const valeurs: [string, ValeurSourcee][] = [];
   for (const [cle, x] of Object.entries(p)) {
