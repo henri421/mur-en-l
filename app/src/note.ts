@@ -5,7 +5,7 @@
  * (`blocEntrees`) et du resultat du noyau ; elles ne sont ici que rangees.
  */
 
-import { avertissement2eGeneration, avertissementAnnexeLu } from 'aedificium-ui';
+import { avertissement2eGeneration, avertissementAnnexeLu, versElementsNote } from 'aedificium-ui';
 import type { ElementNote, LigneResultat, NoteDeCalcul, VerificationNote } from 'aedificium-ui';
 import type { ResultatMur, VerifSection } from '../../src/mur';
 import type { Calcul, ResultatAffiche } from './form';
@@ -143,6 +143,22 @@ interface TextesNote {
   element: string;
 }
 
+/**
+ * Etapes de V_Rd,c du cas gouvernant de chaque section, tirees du chemin du moteur beton commun
+ * (symboles, expressions et valeurs ; le verdict est dans la liste des verifications).
+ */
+function etapesTranchant(r: ResultatAffiche, n: TextesNote): ElementNote[] {
+  const out: ElementNote[] = [];
+  for (const [cle, nom] of [['voile', n.voile], ['patin', n.patin], ['talon', n.talon]] as const) {
+    let pire: VerifSection | null = null;
+    for (const c of r.combinaisons) if (!pire || c[cle].tauxTranchant > pire.tauxTranchant) pire = c[cle];
+    if (!pire?.cheminTranchant) continue;
+    out.push({ type: 'texte', texte: `${n.tranchant} · ${nom} · ${phrase(pire.casTranchant)}` });
+    out.push(...versElementsNote(pire.cheminTranchant).filter((e) => e.type === 'etape'));
+  }
+  return out;
+}
+
 function bloc(titre: string, lignes: LigneResultat[]): ElementNote {
   return { type: 'bloc', bloc: { titre, lignes, note: null } };
 }
@@ -159,7 +175,7 @@ export function noteDuCalcul(
   const entrees = blocEntrees(calcul);
   const lignes = (s: Section): LigneResultat[] => entrees.lignes.filter((l) => sectionDe(l.symbole) === s);
 
-  const calculs: ElementNote[] = blocsCalcul(r).map((b) => ({ type: 'bloc', bloc: b }));
+  const calculs: ElementNote[] = [...blocsCalcul(r).map((b): ElementNote => ({ type: 'bloc', bloc: b })), ...etapesTranchant(r, n)];
 
   const projection = projectionSvg(calcul, r.combinaisons[0].phi_d);
   const charges: ElementNote[] = [bloc(t.vue.entrees.titre, lignes('charges'))];

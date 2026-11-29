@@ -37,11 +37,12 @@ import {
   minimumFlexuralArea2004,
   minimumFlexuralArea2023,
   rectangularSection,
-  shearWithoutLinks,
-  shearWithoutLinks2023,
+  cheminTranchantSansCadres,
+  cheminTranchantSansCadres2023,
   verifyUniaxial,
   type NormProfile,
   type Section,
+  type VerificationMoteur,
 } from 'beton-ec2';
 import {
   profilRecommande as profilEquilibre,
@@ -193,6 +194,8 @@ export interface VerifSection {
   V_Ed: number;
   V_Rd_c: number;
   tauxTranchant: number;
+  /** Chemin de calcul de V_Rd,c rendu par le moteur béton commun (note), null sans armature. */
+  cheminTranchant: VerificationMoteur | null;
   /** Armature minimale §9.2.1.1 (mm2/m), et armature tendue saisie. */
   As_min: number;
   As: number;
@@ -536,9 +539,11 @@ function regles2e(d: DonneesMur2e): Regles {
 }
 
 /** V_Rd,c de l'EN 1992-1-1:2023 (moteur beton-ec2), z = 0,9 d, effort normal neglige : c'est sur (kN/m). */
-function vRdc2023(fck: number, fyk: number, gammaS: number, As: number, d: number, Dlower: number): number {
-  return shearWithoutLinks2023({ fck, fyk, gammaS, As, b: LARGEUR_MM, d, Dlower }).VRdc;
+function cheminVRdc2023(fck: number, fyk: number, gammaS: number, As: number, d: number, Dlower: number, V_Ed: number): VerificationMoteur {
+  return cheminTranchantSansCadres2023({ fck, fyk, gammaS, As, b: LARGEUR_MM, d, Dlower, V_Ed });
 }
+
+const valeurDe = (v: VerificationMoteur, nom: string): number => v.etapes.find((e) => e.nom === nom)!.valeur;
 
 /** Section de 1 m : la compression de section-uls est en haut, As tendue en bas. */
 function sectionMetre(c: ContexteSection, hauteur: number, tendue: number, opposee: number): Section {
@@ -573,15 +578,19 @@ function verifierSection(
   const As_min = armatureMinimale(c, hauteur, fck, fyk);
   let M_Rd = 0;
   let V_Rd_c = 0;
+  let cheminTranchant: VerificationMoteur | null = null;
   if (As > 0) {
     const s = sectionMetre(c, hauteur, As, As2);
     const r = verifyUniaxial(s, { N, M: 0 }, c.norme);
     if (!r.converged) throw new Error(`${nom} : équilibre de la section introuvable (beton-ec2).`);
     M_Rd = Math.abs(r.M_Rd);
-    V_Rd_c = c.Dlower !== undefined ? vRdc2023(fck, fyk, c.norme.gammaS, As, hauteur - c.a, c.Dlower) : shearWithoutLinks(s, N, c.norme).VRdc;
+    cheminTranchant = c.Dlower !== undefined
+      ? cheminVRdc2023(fck, fyk, c.norme.gammaS, As, hauteur - c.a, c.Dlower, V)
+      : cheminTranchantSansCadres(s, { V_Ed: V, N_Ed: N }, c.norme);
+    V_Rd_c = valeurDe(cheminTranchant, 'V_Rd_c');
   }
   const taux = (Ed: number, Rd: number): number => (Ed <= 0 ? 0 : Rd > 0 ? Ed / Rd : Infinity);
-  return { section: nom, casFlexion: cas, casTranchant: cas, faceTendue, M_Ed: M, M_Rd, tauxFlexion: taux(M, M_Rd), V_Ed: V, V_Rd_c, tauxTranchant: taux(V, V_Rd_c), As_min, As };
+  return { section: nom, casFlexion: cas, casTranchant: cas, faceTendue, M_Ed: M, M_Rd, tauxFlexion: taux(M, M_Rd), V_Ed: V, V_Rd_c, tauxTranchant: taux(V, V_Rd_c), cheminTranchant, As_min, As };
 }
 
 /**
@@ -598,6 +607,7 @@ function pireSection(a: VerifSection | null, b: VerifSection): VerifSection {
     V_Ed: tranchant.V_Ed,
     V_Rd_c: tranchant.V_Rd_c,
     tauxTranchant: tranchant.tauxTranchant,
+    cheminTranchant: tranchant.cheminTranchant,
   };
 }
 
