@@ -27,6 +27,7 @@ import { lireSaisie, lireSaisiePoids, relire, saisieParDefaut, serialiser, verif
 import { blocEntreesPoids, blocsResultatPoids, coupePoids, notePoids, verdictsPoidsHtml } from './vuePoids';
 import { baseSvg, coupe, mecanismesSvg, phiDeLaVue, projectionSvg, vuesDisponibles } from './dessin';
 import { STYLES_TRACE } from './export';
+import { classeurMurEnLDuCalcul, classeurMurPoidsDuCalcul, fichierExcel, TYPE_XLSX } from './excel';
 import { noteDuCalcul } from './note';
 import { textes } from './textes';
 import { blocEntrees, blocsResultat, messageDErreur, verdictsHtml, voletsHtml } from './vue';
@@ -374,7 +375,11 @@ document.addEventListener('click', (evenement) => {
   if (!action.startsWith('exporter-')) return;
   if (dernierPoids !== null) {
     const p = dernierPoids;
-    if (action === 'exporter-coupe') {
+    if (action === 'exporter-excel') {
+      const classeur = classeurMurPoidsDuCalcul(p.calcul, p.resultat, infosClasseur());
+      const f = fichierExcel(classeur, 'poids', p.calcul.generation);
+      telecharger(f.nom, f.octets, TYPE_XLSX);
+    } else if (action === 'exporter-coupe') {
       telecharger('mur-poids-coupe.svg', svgAutonome(coupePoids(p.calcul, p.resultat), STYLES_TRACE), 'image/svg+xml;charset=utf-8');
     } else if (action === 'exporter-resultats') {
       const blocs = [blocEntreesPoids(p.calcul), ...blocsResultatPoids(p.resultat)];
@@ -388,7 +393,11 @@ document.addEventListener('click', (evenement) => {
   }
   if (dernier === null) return montrerErreur(textes().messages.rienAExporter);
   const d = dernier;
-  if (action === 'exporter-coupe') {
+  if (action === 'exporter-excel') {
+    const classeur = classeurMurEnLDuCalcul(d.calcul, d.resultat, infosClasseur());
+    const f = fichierExcel(classeur, 'L', d.calcul.generation);
+    telecharger(f.nom, f.octets, TYPE_XLSX);
+  } else if (action === 'exporter-coupe') {
     const trace = coupe(d.calcul, d.resultat, vue, optionsDessin());
     telecharger(`mur-en-l-${vue || 'coupe'}-coupe.svg`, svgAutonome(trace, STYLES_TRACE), 'image/svg+xml;charset=utf-8');
   } else if (action === 'exporter-resultats') {
@@ -402,6 +411,10 @@ document.addEventListener('click', (evenement) => {
     else ouvrirOuTelecharger('mur-en-l-note.html', noteDeCalculHtml(noteCalc, STYLES_TRACE));
   }
 });
+
+function infosClasseur(): { titre: string; projet: string; element: string; date: string } {
+  return { titre: exige<HTMLElement>('header h1').textContent ?? 'mur-en-l', ...cartouche() };
+}
 
 function cartouche(): { projet: string; element: string; date: string } {
   return {

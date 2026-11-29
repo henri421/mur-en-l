@@ -67,3 +67,4 @@ export {
   type RenversementPoids,
   type ResultatMurPoids,
 } from './poids';
+export { classeurMurEnL, classeurMurPoids, type ResultatMurClasseur, type ResultatMurPoidsClasseur } from './formules';

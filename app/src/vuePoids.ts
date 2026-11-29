@@ -332,7 +332,7 @@ export function coupePoids(c: CalculPoids, r: ResultatPoids): string {
   );
 }
 
-const NORMES = {
+export const NORMES = {
   '1re': 'EN 1997-1:2004',
   '2e': 'EN 1997-1:2024, EN 1997-3:2025, EN 1990:2023',
 };

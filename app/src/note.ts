@@ -14,7 +14,7 @@ import { phrase, textes } from './textes';
 import { blocEntrees, blocsCalcul, messageDErreur } from './vue';
 import { VERSION_OUTIL } from './version';
 
-const NORMES: Record<ResultatMur['generation'], string> = {
+export const NORMES: Record<ResultatMur['generation'], string> = {
   '1re': 'EN 1997-1:2004, EN 1992-1-1:2004',
   '2e': 'EN 1997-1:2024, EN 1997-3:2025, EN 1990:2023, EN 1992-1-1:2023',
 };
