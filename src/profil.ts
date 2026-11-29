@@ -9,6 +9,7 @@
  */
 
 import type { ValeurSourcee } from 'equilibre-statique';
+import { profil1g, type JeuSol as JeuSolEc7 } from 'sol-ec7';
 
 export type { ValeurSourcee };
 
@@ -60,41 +61,28 @@ export interface Combinaison {
   resistance: JeuResistance;
 }
 
-function actions(source: string, gG_dst: number, gG_stb: number, gQ_dst: number): JeuActions {
-  return {
-    gG_dst: { valeur: gG_dst, source },
-    gG_stb: { valeur: gG_stb, source },
-    gQ_dst: { valeur: gQ_dst, source },
-    gQ_stb: { valeur: 0, source: `${source} (action variable favorable : 0)` },
-  };
+/** Jeu de materiaux sans gamma_cu : le mur ne traite pas de sol en conditions non drainees. */
+function sol(j: JeuSolEc7): JeuSol {
+  return { gPhi: j.gPhi, gC: j.gC };
 }
 
-function sol(source: string, gPhi: number, gC: number): JeuSol {
-  return { gPhi: { valeur: gPhi, source }, gC: { valeur: gC, source } };
-}
-
-function resistance(source: string, gRv: number, gRh: number): JeuResistance {
-  return { gRv: { valeur: gRv, source }, gRh: { valeur: gRh, source } };
-}
-
+/**
+ * Valeurs recommandees de l'EN 1997-1:2004, annexe A, prises dans le moteur geotechnique commun
+ * (sol-ec7, `profil1g`) : une seule source pour les jeux EQU, A, M et R de la suite.
+ */
 export function profilRecommande(): ProfilMur {
-  const tA3 = 'EN 1997-1:2004, tableau A.3, valeur recommandée';
-  const tA4 = 'EN 1997-1:2004, tableau A.4, valeur recommandée';
-  const tA5 = 'EN 1997-1:2004, tableau A.5, valeur recommandée';
+  const p = profil1g();
   return {
-    nom: 'EN 1997-1:2004, valeurs recommandées',
-    date: '2026-11-01',
-    EQU: {
-      actions: actions('EN 1997-1:2004, tableau A.1, valeur recommandée', 1.1, 0.9, 1.5),
-      sol: sol('EN 1997-1:2004, tableau A.2, valeur recommandée', 1.25, 1.25),
-    },
-    A1: actions(`${tA3}, jeu A1`, 1.35, 1.0, 1.5),
-    A2: actions(`${tA3}, jeu A2`, 1.0, 1.0, 1.3),
-    M1: sol(`${tA4}, jeu M1`, 1.0, 1.0),
-    M2: sol(`${tA4}, jeu M2`, 1.25, 1.25),
-    R1: resistance(`${tA5}, jeu R1`, 1.0, 1.0),
-    R2: resistance(`${tA5}, jeu R2`, 1.4, 1.1),
-    R3: resistance(`${tA5}, jeu R3`, 1.0, 1.0),
+    nom: p.nom,
+    date: p.date,
+    EQU: { actions: p.EQU.actions, sol: sol(p.EQU.sol) },
+    A1: p.A1,
+    A2: p.A2,
+    M1: sol(p.M1),
+    M2: sol(p.M2),
+    R1: p.R1,
+    R2: p.R2,
+    R3: p.R3,
   };
 }
 
