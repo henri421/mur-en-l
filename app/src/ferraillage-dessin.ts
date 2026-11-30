@@ -4,8 +4,8 @@
  * leur aire par metre. La nappe tendue du cas gouvernant en flexion de chaque
  * element est en trait epais. PUR.
  *
- * Les armatures restent saisies en mm2/m : la coupe montre les nappes et des
- * retours d'ancrage schematiques au pied du voile, sans longueur calculee.
+ * Schema par face : quatre traits droits, chacun dans son element seul, sans
+ * continuite voile-semelle ni detail de noeud ou d'ancrage.
  */
 
 import type { ResultatMur, VerifSection } from '../../src/mur';
@@ -105,45 +105,39 @@ export function ferraillageSvg(calcul: CalculFerraillage, r: ResultatMur): strin
       .join(' ')}"/>`,
   ];
 
-  // Voile, cote remblai : verticale a `a` du parement arriere, retour vers le patin dans la semelle.
-  const xAr = x(xRear) - aPx;
+  // Quatre traits droits, sans noeud : chaque face dans son element seul, a `a` du parement.
   const yHaut = y(0) + aPx;
   const yBasSemelle = y(yHautSemelle + g.es);
-  const yRetour = yBasSemelle - aPx - 5;
-  const xRetourAr = Math.max(x(0) + aPx, xAr - 0.4 * echelle);
-  morceaux.push(ligne('voileArriere', tendue('voileArriere'), xAr, yHaut, xAr, yRetour));
-  morceaux.push(ligne('voileArriere', tendue('voileArriere'), xAr, yRetour, xRetourAr, yRetour));
-
-  // Voile, cote avant : parallele au parement avant incline, retour vers le talon.
-  const xAvHaut = x(xFrontHaut) + aPx;
-  const xAvBas = x(xFrontBas) + aPx;
-  const yRetourAv = yRetour - 5;
-  const xRetourAv = Math.min(x(B) - aPx, xAvBas + 0.4 * echelle);
-  morceaux.push(ligne('voileAvant', tendue('voileAvant'), xAvHaut, yHaut, xAvBas, y(yHautSemelle)));
-  morceaux.push(ligne('voileAvant', tendue('voileAvant'), xAvBas, y(yHautSemelle), xAvBas, yRetourAv));
-  morceaux.push(ligne('voileAvant', tendue('voileAvant'), xAvBas, yRetourAv, xRetourAv, yRetourAv));
-
-  // Semelle : trois troncons par nappe, le patin et le talon portant chacun sa face tendue.
+  const xAr = x(xRear) - aPx;
+  morceaux.push(ligne('voileArriere', tendue('voileArriere'), xAr, yHaut, xAr, y(yHautSemelle)));
+  morceaux.push(ligne('voileAvant', tendue('voileAvant'), x(xFrontHaut) + aPx, yHaut, x(xFrontBas) + aPx, y(yHautSemelle)));
   const yH = y(yHautSemelle) + aPx;
   const yB = yBasSemelle - aPx;
   const xG = x(0) + aPx;
   const xD = x(B) - aPx;
-  for (const [n, yy] of [['semelleHaut', yH], ['semelleBas', yB]] as const) {
-    morceaux.push(ligne(n, tendueSemelle(n, pa), xG, yy, x(xFrontBas), yy));
-    morceaux.push(ligne(n, false, x(xFrontBas), yy, x(xRear), yy));
-    morceaux.push(ligne(n, tendueSemelle(n, ta), x(xRear), yy, xD, yy));
-  }
+  morceaux.push(ligne('semelleHaut', tendueSemelle('semelleHaut', pa) || tendueSemelle('semelleHaut', ta), xG, yH, xD, yH));
+  morceaux.push(ligne('semelleBas', tendueSemelle('semelleBas', pa) || tendueSemelle('semelleBas', ta), xG, yB, xD, yB));
 
-  // Aires : a gauche le voile cote avant et la nappe haute, a droite le voile cote remblai et la nappe basse.
-  const etiquette = (xt: number, yt: number, cle: Nappe, nom: string, ancre: 'start' | 'end'): string =>
+  // Etiquettes : armature saisie, puis armature minimale de l'element.
+  const asMin = (s: VerifSection | null): string => `${t.aireMin} = ${nb(s?.As_min ?? 0, 0)} mm²/m`;
+  const etiquette = (xt: number, yt: number, cle: Nappe, nom: string, s: VerifSection | null, ancre: 'start' | 'end'): string =>
     `<text class="etiquette" x="${attr(xt)}" y="${attr(yt)}" text-anchor="${ancre}">${tx(nom)}</text>` +
-    `<text class="etiquette" x="${attr(xt)}" y="${attr(yt + 13)}" text-anchor="${ancre}">${tx(libelleNappe(calcul, cle))}</text>`;
+    `<text class="etiquette" x="${attr(xt)}" y="${attr(yt + 13)}" text-anchor="${ancre}">${tx(libelleNappe(calcul, cle))}</text>` +
+    `<text class="legende" x="${attr(xt)}" y="${attr(yt + 26)}" text-anchor="${ancre}">${tx(asMin(s))}</text>`;
   morceaux.push(
-    etiquette(x(0) - 8, y(g.h * 0.3), 'voileAvant', t.nappe.voileAvant, 'end'),
-    etiquette(x(B) + 8, y(g.h * 0.3), 'voileArriere', t.nappe.voileArriere, 'start'),
-    etiquette(x(0) - 8, y(yHautSemelle) + 4, 'semelleHaut', t.nappe.semelleHaut, 'end'),
-    etiquette(x(B) + 8, y(yHautSemelle + g.es) - 8, 'semelleBas', t.nappe.semelleBas, 'start'),
+    etiquette(x(0) - 8, y(g.h * 0.3), 'voileAvant', t.nappe.voileAvant, vo, 'end'),
+    etiquette(x(B) + 8, y(g.h * 0.3), 'voileArriere', t.nappe.voileArriere, vo, 'start'),
+    etiquette(x(0) - 8, y(yHautSemelle) + 4, 'semelleHaut', t.nappe.semelleHaut, pa, 'end'),
+    etiquette(x(B) + 8, yBasSemelle - 28, 'semelleBas', t.nappe.semelleBas, pa, 'start'),
   );
+
+  // Legende : les faces tendues du cas gouvernant, par element.
+  const f = t.faces;
+  const parties: string[] = [];
+  if (vo) parties.push(`${t.voile} ${vo.faceTendue === 'arriere' ? f.arriere : f.avant}`);
+  if (pa) parties.push(`${t.patin} ${f[pa.faceTendue]}`);
+  if (ta) parties.push(`${t.talon} ${f[ta.faceTendue]}`);
+  const legendeTendue = `${t.tendue} : ${parties.join(' · ')}`;
 
   // Cote de a, sur le parement arriere en tete du voile.
   const yCote = y(0) - 10;
@@ -155,7 +149,7 @@ export function ferraillageSvg(calcul: CalculFerraillage, r: ResultatMur): strin
     `<text x="${attr(x(xRear) + 8)}" y="${attr(yCote + 4)}" stroke="none">${tx(`${t.cote} = ${nb(A.a, 0)} mm`)}</text>`,
     `</g>`,
     `<line class="nappe nappe-tendue" x1="${attr(x(0))}" y1="${attr(hauteur - 14)}" x2="${attr(x(0) + 30)}" y2="${attr(hauteur - 14)}"/>`,
-    `<text class="legende" x="${attr(x(0) + 38)}" y="${attr(hauteur - 10)}">${tx(t.tendue)}</text>`,
+    `<text class="legende" x="${attr(x(0) + 38)}" y="${attr(hauteur - 10)}">${tx(legendeTendue)}</text>`,
     `</svg>`,
   );
   return morceaux.join('');

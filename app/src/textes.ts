@@ -62,10 +62,15 @@ const FR = {
       semelleBas: 'semelle, nappe basse',
     },
     aucune: 'aucune',
+    aireMin: 'A_s,min',
+    voile: 'voile',
+    patin: 'patin',
+    talon: 'talon',
+    faces: { arriere: 'arrière', avant: 'avant', haut: 'haut', bas: 'bas' },
     cote: 'a',
     tendue: 'nappe tendue',
     legende:
-      'Nappes saisies, à la distance a des parements. Nappe tendue du cas gouvernant en flexion en trait épais. Retours d’ancrage schématiques au pied du voile, non dimensionnés.',
+      'Nappes saisies, à la distance a des parements. Face tendue du cas gouvernant en flexion en trait épais. Schéma par face, sans détail de nœud ni d’ancrage.',
   },
   note: {
     element: 'Mur en L',
@@ -291,10 +296,15 @@ const EN: Textes = {
       semelleBas: 'base slab, bottom layer',
     },
     aucune: 'none',
+    aireMin: 'A_s,min',
+    voile: 'wall',
+    patin: 'toe',
+    talon: 'heel',
+    faces: { arriere: 'back', avant: 'front', haut: 'top', bas: 'bottom' },
     cote: 'a',
     tendue: 'tension layer',
     legende:
-      'Reinforcement layers as entered, at distance a from the faces. Tension layer of the governing bending case drawn thick. Anchorage returns at the wall base are schematic and not sized.',
+      'Reinforcement layers as entered, at distance a from the faces. Tension face of the governing bending case drawn thick. Diagram per face, without joint or anchorage detail.',
   },
   note: {
     element: 'L-shaped wall',

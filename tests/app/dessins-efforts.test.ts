@@ -152,3 +152,19 @@ describe('mise en page des figures', () => {
     });
   }
 });
+
+describe('coupe du ferraillage : schema par face', () => {
+  for (const [nom, s] of SAISIES) {
+    it(`${nom} : quatre traits droits, aucune polyligne, A_s et A_s,min`, () => {
+      const { calcul, r } = calculer(s);
+      const f = ferraillageSvg(calcul, r);
+      expect(compter(f, /<line class="nappe[^"]*" data-nappe=/g)).toBe(4);
+      expect(f).not.toContain('<polyline');
+      expect(f).not.toMatch(/<path/);
+      const v = texteVisible(f);
+      expect(compter(v, /As,min = /g)).toBe(4);
+      expect(compter(v, /(As = |HA[0-9]+ e = )/g)).toBe(4);
+      for (const c of r.combinaisons) expect(v).toContain(`As,min = ${nombreAffiche(c.voile.As_min, 0)} mm²/m`);
+    });
+  }
+});
