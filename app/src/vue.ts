@@ -10,6 +10,9 @@ import type { Calcul, ResultatAffiche } from './form';
 import { phrase, textes } from './textes';
 
 /** Nombre affiche : les valeurs non finies passent par `tauxAffiche`. */
+/** Armature requise affichee ; un tiret si la flexion est nulle. */
+export const affReq = (v: number | null): string => (v === null ? '—' : aff(v, 0));
+
 const aff = (v: number, d = 1): string => (Number.isFinite(v) ? nombreAffiche(v, d) : tauxAffiche(v));
 
 const APPROCHES_2E = { 'a+b': '(a) + (b)', c: '(c)', d: '(d)' } as const;
@@ -107,6 +110,7 @@ export function verdictsHtml(r: ResultatAffiche): string {
       `<div><div class="jauge"><i style="width:${largeur(vf.tauxFlexion)}%"></i></div>` +
       `<span class="taux">${tauxAffiche(vf.tauxFlexion)}</span>` +
       `<p>${sym('M_Ed')} = ${aff(vf.M_Ed, 1)} ${t.unités.kNm} ≤ ${sym('M_Rd')} = ${aff(vf.M_Rd, 1)} ${t.unités.kNm}</p>` +
+      `<p>${sym('A_s,req')} = ${affReq(vf.As_req)} ${t.unités.mm2}</p>` +
       `<p class="clause">${t.noms.flexion} · ${phrase(vf.casFlexion)}</p></div>` +
       `<div><div class="jauge"><i style="width:${largeur(vt.tauxTranchant)}%"></i></div>` +
       `<span class="taux">${tauxAffiche(vt.tauxTranchant)}</span>` +
@@ -258,6 +262,7 @@ export function voletsHtml(r: ResultatMur): string {
           `<td class="n">${aff(c[s].V_Ed, 1)}</td>` +
           `<td class="n">${aff(c[s].V_Rd_c, 1)}</td>` +
           `<td class="n">${aff(c[s].As_min, 0)}</td>` +
+          `<td class="n">${affReq(c[s].As_req)}</td>` +
           `<td class="n">${aff(c[s].As, 0)}</td></tr>`,
       ).join(''),
     )
@@ -284,7 +289,7 @@ export function voletsHtml(r: ResultatMur): string {
     `<details class="deriv"><summary>${t.volets.sections}</summary>` +
     `<div class="defile"><table><thead><tr><th>${t.colonnes.section}</th>` +
     `<th class="n">${sym('M_Ed')}</th><th class="n">${sym('M_Rd')}</th><th class="n">${sym('V_Ed')}</th>` +
-    `<th class="n">${sym('V_Rd,c')}</th><th class="n">${sym('A_s,min')}</th><th class="n">${sym('A_s')}</th>` +
+    `<th class="n">${sym('V_Rd,c')}</th><th class="n">${sym('A_s,min')}</th><th class="n">${sym('A_s,req')}</th><th class="n">${sym('A_s')}</th>` +
     `</tr></thead><tbody>${sections}</tbody></table></div></details>` +
     `<details class="deriv"><summary>${t.volets.hypotheses}</summary>` +
     `<div><ul>${hypotheses}</ul></div></details>`
@@ -409,6 +414,7 @@ function blocSections(c: ResultatCombinaison): BlocResultat {
       { symbole: 'V_Ed', libelle: nom, valeur: `${aff(s.V_Ed)} kN` },
       { symbole: 'V_Rd,c', libelle: nom, valeur: `${aff(s.V_Rd_c)} kN` },
       { symbole: 'A_s,min', libelle: nom, valeur: `${aff(s.As_min, 0)} mm²/m` },
+      { symbole: 'A_s,req', libelle: nom, valeur: s.As_req === null ? '—' : `${aff(s.As_req, 0)} mm²/m` },
       { symbole: 'A_s', libelle: nom, valeur: `${aff(s.As, 0)} mm²/m` },
     ]),
     note: null,

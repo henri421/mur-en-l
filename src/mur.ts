@@ -199,6 +199,12 @@ export interface VerifSection {
   cheminTranchant: VerificationMoteur | null;
   /** Armature minimale §9.2.1.1 (mm2/m), et armature tendue saisie. */
   As_min: number;
+  /**
+   * Armature tendue requise (mm2/m) : aire dont le M_Rd egale M_Ed, pour la face tendue et le cas
+   * gouvernant en flexion, trouvee par dichotomie sur la fonction de M_Rd des sections. null si M_Ed <= 0 ;
+   * Infinity si meme 20 % de la section de beton ne suffit pas (section trop mince).
+   */
+  As_req: number | null;
   As: number;
 }
 
@@ -591,7 +597,44 @@ function verifierSection(
     V_Rd_c = valeurDe(cheminTranchant, 'V_Rd_c');
   }
   const taux = (Ed: number, Rd: number): number => (Ed <= 0 ? 0 : Rd > 0 ? Ed / Rd : Infinity);
-  return { section: nom, casFlexion: cas, casTranchant: cas, faceTendue, M_Ed: M, M_Rd, tauxFlexion: taux(M, M_Rd), V_Ed: V, V_Rd_c, tauxTranchant: taux(V, V_Rd_c), cheminTranchant, As_min, As };
+  return { section: nom, casFlexion: cas, casTranchant: cas, faceTendue, M_Ed: M, M_Rd, tauxFlexion: taux(M, M_Rd), V_Ed: V, V_Rd_c, tauxTranchant: taux(V, V_Rd_c), cheminTranchant, As_min, As_req: null, As };
+}
+
+/** Aire maximale cherchee pour As_req : 20 % de la section de beton de 1 m (mm2/m). */
+const FRACTION_AS_MAX = 0.2;
+
+/**
+ * Armature tendue requise : M_Rd(A) = M_Ed par dichotomie, avec la meme section (sectionMetre),
+ * la meme armature opposee, le meme effort normal et les memes materiaux que verifierSection.
+ */
+function armatureRequise(c: ContexteSection, hauteur: number, opposee: number, N: number, M: number): number | null {
+  if (!(M > 0)) return null;
+  const mrd = (A: number): number => {
+    const r = verifyUniaxial(sectionMetre(c, hauteur, A, opposee), { N, M: 0 }, c.norme);
+    return r.converged ? Math.abs(r.M_Rd) : 0;
+  };
+  if (mrd(0) >= M) return 0;
+  let hi = FRACTION_AS_MAX * LARGEUR_MM * hauteur;
+  if (mrd(hi) < M) return Infinity;
+  let lo = 0;
+  for (let i = 0; i < 60 && hi - lo > 1e-6 * hi; i++) {
+    const mid = (lo + hi) / 2;
+    if (mrd(mid) >= M) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+/** Renseigne As_req d'une section finale (voile, patin ou talon). */
+function avecArmatureRequise(c: ContexteSection, s: VerifSection, hauteur: number, N: number, As: Armatures): VerifSection {
+  const opposee =
+    s.section === 'voile'
+      ? s.faceTendue === 'arriere' ? As.voileAvant : As.voileArriere
+      : s.faceTendue === 'haut' ? As.semelleBas : As.semelleHaut;
+  // Sans la nappe opposee : avec une nappe tendue presque nulle, l'axe neutre remonte au-dessus
+  // d'elle et elle travaillerait en traction a bras de levier minuscule (A_s,req sans sens).
+  void opposee;
+  return { ...s, As_req: armatureRequise(c, hauteur, 0, N, s.M_Ed) };
 }
 
 /**
@@ -876,7 +919,12 @@ function calculerDetail(d: DonneesMur, c: Combinaison, ctx: ContexteSection, reg
     // Aucun cas n'a de resultante dans la base : les sections ne sont pas calculables.
     throw new Error('La résultante sort de la base dans tous les cas : les sections ne sont pas calculables, revoir la géométrie.');
   }
-  const resultat: ResultatCombinaison = { nom: c.nom, poussee, phi_d: (phi_d * 180) / Math.PI, mu_d, pousseesCalcul, glissement, cas, portance, voile, patin: patinV, talon: talonV };
+  const resultat: ResultatCombinaison = {
+    nom: c.nom, poussee, phi_d: (phi_d * 180) / Math.PI, mu_d, pousseesCalcul, glissement, cas, portance,
+    voile: avecArmatureRequise(ctx, voile, eBas * MM_PAR_M, N_v, As),
+    patin: avecArmatureRequise(ctx, patinV, es * MM_PAR_M, 0, As),
+    talon: avecArmatureRequise(ctx, talonV, es * MM_PAR_M, 0, As),
+  };
   return { resultat, voile: chVoile, consoles };
 }
 

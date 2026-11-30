@@ -120,15 +120,28 @@ export function ferraillageSvg(calcul: CalculFerraillage, r: ResultatMur): strin
 
   // Etiquettes : armature saisie, puis armature minimale de l'element.
   const asMin = (s: VerifSection | null): string => `${t.aireMin} = ${nb(s?.As_min ?? 0, 0)} mm²/m`;
-  const etiquette = (xt: number, yt: number, cle: Nappe, nom: string, s: VerifSection | null, ancre: 'start' | 'end'): string =>
+  // Armature requise : seulement sur la face tendue (le maximum si patin et talon la partagent).
+  const req = (cle: Nappe): number | null => {
+    const sections: [VerifSection | null, string][] =
+      cle === 'voileArriere' ? [[vo, 'arriere']] : cle === 'voileAvant' ? [[vo, 'avant']] : cle === 'semelleHaut' ? [[pa, 'haut'], [ta, 'haut']] : [[pa, 'bas'], [ta, 'bas']];
+    const v = sections.filter(([s, face]) => s !== null && s.faceTendue === face && s.As_req !== null).map(([s]) => s!.As_req as number);
+    return v.length ? Math.max(...v) : null;
+  };
+  const etiquette = (xt: number, yt: number, cle: Nappe, nom: string, s: VerifSection | null, ancre: 'start' | 'end'): string => {
+    const ar = req(cle);
+    const ligneReq = ar === null ? '' : `<text class="etiquette" x="${attr(xt)}" y="${attr(yt + 26)}" text-anchor="${ancre}">${tx(`${t.aireReq} = ${Number.isFinite(ar) ? nb(ar, 0) : "∞"} mm²/m`)}</text>`;
+    return (
     `<text class="etiquette" x="${attr(xt)}" y="${attr(yt)}" text-anchor="${ancre}">${tx(nom)}</text>` +
     `<text class="etiquette" x="${attr(xt)}" y="${attr(yt + 13)}" text-anchor="${ancre}">${tx(libelleNappe(calcul, cle))}</text>` +
-    `<text class="legende" x="${attr(xt)}" y="${attr(yt + 26)}" text-anchor="${ancre}">${tx(asMin(s))}</text>`;
+    ligneReq +
+    `<text class="legende" x="${attr(xt)}" y="${attr(yt + (ar === null ? 26 : 39))}" text-anchor="${ancre}">${tx(asMin(s))}</text>`
+    );
+  };
   morceaux.push(
     etiquette(x(0) - 8, y(g.h * 0.3), 'voileAvant', t.nappe.voileAvant, vo, 'end'),
     etiquette(x(B) + 8, y(g.h * 0.3), 'voileArriere', t.nappe.voileArriere, vo, 'start'),
     etiquette(x(0) - 8, y(yHautSemelle) + 4, 'semelleHaut', t.nappe.semelleHaut, pa, 'end'),
-    etiquette(x(B) + 8, yBasSemelle - 28, 'semelleBas', t.nappe.semelleBas, pa, 'start'),
+    etiquette(x(B) + 8, yBasSemelle - 41, 'semelleBas', t.nappe.semelleBas, pa, 'start'),
   );
 
   // Legende : les faces tendues du cas gouvernant, par element.
