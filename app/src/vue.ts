@@ -371,7 +371,7 @@ export function blocEntrees(calcul: Calcul): BlocResultat {
   cles.forEach((cle, i) => {
     const b = calcul.barres[cle];
     const vide = d.armatures[cle] === 0;
-    ligne(`A_s${i + 1}`, e.armatures[cle], vide ? e.aucune : `HA${b.diametre} / ${b.espacement} mm, ${nombreAffiche(d.armatures[cle], 0)} mm²/m`);
+    ligne(`A_s${i + 1}`, e.armatures[cle], vide ? e.aucune : b.mode === 'aire' ? `${nombreAffiche(d.armatures[cle], 0)} mm²/m` : `HA${b.diametre} / ${b.espacement} mm, ${nombreAffiche(d.armatures[cle], 0)} mm²/m`);
   });
 
   return { titre: e.titre, lignes, note: null };

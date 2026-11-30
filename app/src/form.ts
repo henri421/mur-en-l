@@ -11,6 +11,8 @@ import { langueCourante, lireAnnexe, lireNombre, type AnnexeNationale } from 'ae
 import { normeEc2De, profilMurDe } from './annexe';
 import {
   contourTrapeze,
+  diagrammesEfforts,
+  diagrammesEfforts2e,
   facteursGlobaux,
   facteursGlobauxPoids,
   profil2eRecommande,
@@ -19,7 +21,7 @@ import {
   verifierMurPoids,
   verifierMurPoids2e,
 } from '../../src/index';
-import type { DonneesMurPoids, DonneesMurPoids2e, FacteurGlobal, ResultatMur, ResultatMurPoids, SeuilsGlobaux } from '../../src/index';
+import type { DiagrammeElement, DonneesMurPoids, DonneesMurPoids2e, FacteurGlobal, ResultatMur, ResultatMurPoids, SeuilsGlobaux } from '../../src/index';
 import { phrase, textes } from './textes';
 
 export type Generation = '1re' | '2e';
@@ -33,7 +35,14 @@ export type ModeCercle = 'recherche' | 'impose';
 export interface ArmatureSaisie {
   diametre: string;
   espacement: string;
+  /** Saisie au choix : barres (defaut, diametre et espacement) ou aire directe. Absent : barres. */
+  mode?: 'barres' | 'aire';
+  /** Aire par metre saisie directement (mm2/m), lue seulement en mode `aire`. */
+  aire?: string;
 }
+
+/** Diametres courants des barres (mm) ; 0 : nappe absente. */
+export const DIAMETRES_COURANTS: readonly number[] = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40];
 
 /** Une charge repartie de largeur finie, telle que saisie. */
 export interface BandeSaisie {
@@ -219,10 +228,17 @@ function nb(brut: string, libelle: string): number {
 }
 
 function aireDe(a: ArmatureSaisie, libelle: string): number {
+  if (a.mode === 'aire') {
+    const nomAire = `${libelle}${champ('.aire', '.area')}`;
+    const aire = nb(a.aire ?? '', nomAire);
+    if (aire < 0) throw new Refus(textes().messages.positifAttendu(nomAire, a.aire ?? ''));
+    return aire;
+  }
   const nomDiametre = `${libelle}${champ('.diametre', '.diameter')}`;
   const nomEspacement = `${libelle}${champ('.espacement', '.spacing')}`;
   const diametre = nb(a.diametre, nomDiametre);
   if (diametre === 0) return 0;
+  if (!DIAMETRES_COURANTS.includes(diametre)) throw new Refus(textes().messages.diametreCourant(nomDiametre, a.diametre));
   const espacement = nb(a.espacement, nomEspacement);
   if (espacement <= 0) throw new Refus(textes().messages.positifAttendu(nomEspacement, a.espacement));
   return aireParMetre(diametre, espacement);
@@ -365,6 +381,16 @@ export function verifier(calcul: Calcul): Resultat {
   };
 }
 
+/**
+ * Diagrammes de M et V du voile, du patin et du talon, avec les memes donnees, le meme
+ * profil et la meme norme que `verifier` : leur dernier point redonne les efforts des sections.
+ */
+export function diagrammesDuCalcul(calcul: Calcul): DiagrammeElement[] {
+  return calcul.generation === '1re'
+    ? diagrammesEfforts(calcul.donnees, profilMurDe(calcul.annexe), normeEc2De(calcul.annexe))
+    : diagrammesEfforts2e(calcul.donnees, profil2eRecommande());
+}
+
 // ---------------------------------------------------------------- mur poids (lot G2)
 
 export type CalculPoids =
@@ -500,6 +526,8 @@ function armatureOu(valeur: unknown, defaut: ArmatureSaisie): ArmatureSaisie {
   return {
     diametre: texteOu(o.diametre, defaut.diametre),
     espacement: texteOu(o.espacement, defaut.espacement),
+    ...(o.mode === 'aire' || o.mode === 'barres' ? { mode: o.mode } : {}),
+    ...(typeof o.aire === 'string' ? { aire: o.aire } : {}),
   };
 }
 

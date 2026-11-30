@@ -325,36 +325,80 @@
             </label>
 
             <label>
+              <span>Voile arrière, saisie</span>
+              <select data-champ="voileArriere.mode">
+                <option value="barres">Diamètre et espacement</option>
+                <option value="aire">Aire par mètre</option>
+              </select>
+            </label>
+            <label data-arm="voileArriere" data-arm-mode="barres">
               <span>Voile arrière, diamètre (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileArriere.diametre" />
             </label>
-            <label>
+            <label data-arm="voileArriere" data-arm-mode="barres">
               <span>Voile arrière, espacement (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileArriere.espacement" />
             </label>
+            <label data-arm="voileArriere" data-arm-mode="aire">
+              <span>Voile arrière, aire (mm²/m)</span>
+              <input type="text" inputmode="decimal" data-champ="voileArriere.aire" />
+            </label>
             <label>
+              <span>Voile avant, saisie</span>
+              <select data-champ="voileAvant.mode">
+                <option value="barres">Diamètre et espacement</option>
+                <option value="aire">Aire par mètre</option>
+              </select>
+            </label>
+            <label data-arm="voileAvant" data-arm-mode="barres">
               <span>Voile avant, diamètre (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileAvant.diametre" />
             </label>
-            <label>
+            <label data-arm="voileAvant" data-arm-mode="barres">
               <span>Voile avant, espacement (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileAvant.espacement" />
             </label>
+            <label data-arm="voileAvant" data-arm-mode="aire">
+              <span>Voile avant, aire (mm²/m)</span>
+              <input type="text" inputmode="decimal" data-champ="voileAvant.aire" />
+            </label>
             <label>
+              <span>Semelle en haut, saisie</span>
+              <select data-champ="semelleHaut.mode">
+                <option value="barres">Diamètre et espacement</option>
+                <option value="aire">Aire par mètre</option>
+              </select>
+            </label>
+            <label data-arm="semelleHaut" data-arm-mode="barres">
               <span>Semelle en haut, diamètre (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleHaut.diametre" />
             </label>
-            <label>
+            <label data-arm="semelleHaut" data-arm-mode="barres">
               <span>Semelle en haut, espacement (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleHaut.espacement" />
             </label>
+            <label data-arm="semelleHaut" data-arm-mode="aire">
+              <span>Semelle en haut, aire (mm²/m)</span>
+              <input type="text" inputmode="decimal" data-champ="semelleHaut.aire" />
+            </label>
             <label>
+              <span>Semelle en bas, saisie</span>
+              <select data-champ="semelleBas.mode">
+                <option value="barres">Diamètre et espacement</option>
+                <option value="aire">Aire par mètre</option>
+              </select>
+            </label>
+            <label data-arm="semelleBas" data-arm-mode="barres">
               <span>Semelle en bas, diamètre (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleBas.diametre" />
             </label>
-            <label>
+            <label data-arm="semelleBas" data-arm-mode="barres">
               <span>Semelle en bas, espacement (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleBas.espacement" />
+            </label>
+            <label data-arm="semelleBas" data-arm-mode="aire">
+              <span>Semelle en bas, aire (mm²/m)</span>
+              <input type="text" inputmode="decimal" data-champ="semelleBas.aire" />
             </label>
           </fieldset>
 
@@ -439,6 +483,8 @@
           <div class="boutons" data-role="vues"></div>
           <div data-role="verdicts"></div>
           <div data-role="volets"></div>
+          <div data-role="efforts"></div>
+          <div data-role="ferraillage"></div>
         </section>
 
         <section aria-label="Coupe">

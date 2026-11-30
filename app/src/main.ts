@@ -23,8 +23,10 @@ import {
   type BarreFeuilles,
   type Json,
 } from 'aedificium-ui';
-import { lireSaisie, lireSaisiePoids, relire, saisieParDefaut, serialiser, verifier, verifierPoids, type Calcul, type CalculPoids, type Resultat, type ResultatPoids, type Saisie } from './form';
+import { diagrammesDuCalcul, lireSaisie, lireSaisiePoids, relire, saisieParDefaut, serialiser, verifier, verifierPoids, type Calcul, type CalculPoids, type Resultat, type ResultatPoids, type Saisie } from './form';
 import { blocEntreesPoids, blocsResultatPoids, coupePoids, notePoids, verdictsPoidsHtml } from './vuePoids';
+import { effortsSvg } from './efforts-dessin';
+import { ferraillageSvg } from './ferraillage-dessin';
 import { baseSvg, coupe, mecanismesSvg, phiDeLaVue, projectionSvg, vuesDisponibles } from './dessin';
 import { STYLES_TRACE } from './export';
 import { classeurMurEnLDuCalcul, classeurMurPoidsDuCalcul, fichierExcel, TYPE_XLSX } from './excel';
@@ -54,6 +56,8 @@ const zones = {
   base: exige<HTMLElement>('[data-role="base"]'),
   projection: exige<HTMLElement>('[data-role="projection"]'),
   mecanismes: exige<HTMLElement>('[data-role="mecanismes"]'),
+  efforts: exige<HTMLElement>('[data-role="efforts"]'),
+  ferraillage: exige<HTMLElement>('[data-role="ferraillage"]'),
   verdicts: exige<HTMLElement>('[data-role="verdicts"]'),
   volets: exige<HTMLElement>('[data-role="volets"]'),
 };
@@ -114,7 +118,7 @@ function valeurDuChamp(chemin: string): string | boolean {
   const [cle, sous] = chemin.split('.');
   const racine = saisie as unknown as Racine;
   if (sous === undefined) return racine[cle] as string | boolean;
-  return (racine[cle] as Racine)[sous] as string;
+  return ((racine[cle] as Racine)[sous] as string | undefined) ?? (sous === 'mode' ? 'barres' : '');
 }
 
 function ecrireLeChamp(chemin: string, valeur: string | boolean): void {
@@ -135,6 +139,7 @@ function ecrireSaisie(): void {
   dessinerBandes();
   ajusterGeneration();
   ajusterModePortance();
+  ajusterModeArmatures();
   ajusterTypeMur();
 }
 
@@ -188,6 +193,14 @@ function ajusterGeneration(): void {
   }
 }
 
+/** Chaque nappe montre diametre et espacement, ou l'aire, selon son mode de saisie. */
+function ajusterModeArmatures(): void {
+  for (const z of formulaire.querySelectorAll<HTMLElement>('[data-arm]')) {
+    const nappe = (saisie as unknown as Record<string, { mode?: string }>)[z.dataset.arm ?? ''];
+    z.hidden = (nappe?.mode ?? 'barres') !== z.dataset.armMode;
+  }
+}
+
 /** Les champs de portance suivent le mode choisi ; l'autre mode garde sa valeur. */
 function ajusterModePortance(): void {
   for (const z of formulaire.querySelectorAll<HTMLElement>('[data-portance-groupe]')) {
@@ -219,6 +232,8 @@ function renduDessin(): void {
     zones.base.innerHTML = '';
     zones.projection.innerHTML = '';
     zones.mecanismes.innerHTML = '';
+    zones.efforts.innerHTML = '';
+    zones.ferraillage.innerHTML = '';
     return;
   }
   if (dernier === null) {
@@ -226,12 +241,17 @@ function renduDessin(): void {
     zones.base.innerHTML = '';
     zones.projection.innerHTML = '';
     zones.mecanismes.innerHTML = '';
+    zones.efforts.innerHTML = '';
+    zones.ferraillage.innerHTML = '';
     return;
   }
   zones.coupe.innerHTML = coupe(dernier.calcul, dernier.resultat, vue, optionsDessin());
   zones.base.innerHTML = baseSvg(dernier.resultat, vue);
   zones.mecanismes.innerHTML = mecanismesSvg(dernier.calcul, dernier.resultat);
   zones.projection.innerHTML = projectionSvg(dernier.calcul, phiDeLaVue(dernier.resultat, vue));
+  const avecTitre = (titre: string, svg: string): string => (svg === '' ? '' : `<h3>${echapper(titre)}</h3>${svg}`);
+  zones.efforts.innerHTML = avecTitre(textes().efforts.titre, effortsSvg(diagrammesDuCalcul(dernier.calcul)));
+  zones.ferraillage.innerHTML = avecTitre(textes().ferraillage.titre, ferraillageSvg(dernier.calcul, dernier.resultat));
 }
 
 function viderResultats(): void {

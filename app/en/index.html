@@ -325,36 +325,80 @@
             </label>
 
             <label>
-              <span>Back wall, diameter (mm)</span>
+              <span>Wall, back, input</span>
+              <select data-champ="voileArriere.mode">
+                <option value="barres">Diameter and spacing</option>
+                <option value="aire">Area per metre</option>
+              </select>
+            </label>
+            <label data-arm="voileArriere" data-arm-mode="barres">
+              <span>Wall, back, diameter (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileArriere.diametre" />
             </label>
-            <label>
-              <span>Back wall, spacing (mm)</span>
+            <label data-arm="voileArriere" data-arm-mode="barres">
+              <span>Wall, back, spacing (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileArriere.espacement" />
             </label>
+            <label data-arm="voileArriere" data-arm-mode="aire">
+              <span>Wall, back, area (mm²/m)</span>
+              <input type="text" inputmode="decimal" data-champ="voileArriere.aire" />
+            </label>
             <label>
-              <span>Front wall, diameter (mm)</span>
+              <span>Wall, front, input</span>
+              <select data-champ="voileAvant.mode">
+                <option value="barres">Diameter and spacing</option>
+                <option value="aire">Area per metre</option>
+              </select>
+            </label>
+            <label data-arm="voileAvant" data-arm-mode="barres">
+              <span>Wall, front, diameter (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileAvant.diametre" />
             </label>
-            <label>
-              <span>Front wall, spacing (mm)</span>
+            <label data-arm="voileAvant" data-arm-mode="barres">
+              <span>Wall, front, spacing (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileAvant.espacement" />
             </label>
+            <label data-arm="voileAvant" data-arm-mode="aire">
+              <span>Wall, front, area (mm²/m)</span>
+              <input type="text" inputmode="decimal" data-champ="voileAvant.aire" />
+            </label>
             <label>
-              <span>Top base slab, diameter (mm)</span>
+              <span>Base, top, input</span>
+              <select data-champ="semelleHaut.mode">
+                <option value="barres">Diameter and spacing</option>
+                <option value="aire">Area per metre</option>
+              </select>
+            </label>
+            <label data-arm="semelleHaut" data-arm-mode="barres">
+              <span>Base, top, diameter (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleHaut.diametre" />
             </label>
-            <label>
-              <span>Top base slab, spacing (mm)</span>
+            <label data-arm="semelleHaut" data-arm-mode="barres">
+              <span>Base, top, spacing (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleHaut.espacement" />
             </label>
-            <label>
-              <span>Bottom base slab, diameter (mm)</span>
-              <input type="text" inputmode="decimal" data-champ="semelleBas.diametre" />
+            <label data-arm="semelleHaut" data-arm-mode="aire">
+              <span>Base, top, area (mm²/m)</span>
+              <input type="text" inputmode="decimal" data-champ="semelleHaut.aire" />
             </label>
             <label>
-              <span>Bottom base slab, spacing (mm)</span>
+              <span>Base, bottom, input</span>
+              <select data-champ="semelleBas.mode">
+                <option value="barres">Diameter and spacing</option>
+                <option value="aire">Area per metre</option>
+              </select>
+            </label>
+            <label data-arm="semelleBas" data-arm-mode="barres">
+              <span>Base, bottom, diameter (mm)</span>
+              <input type="text" inputmode="decimal" data-champ="semelleBas.diametre" />
+            </label>
+            <label data-arm="semelleBas" data-arm-mode="barres">
+              <span>Base, bottom, spacing (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleBas.espacement" />
+            </label>
+            <label data-arm="semelleBas" data-arm-mode="aire">
+              <span>Base, bottom, area (mm²/m)</span>
+              <input type="text" inputmode="decimal" data-champ="semelleBas.aire" />
             </label>
           </fieldset>
 
@@ -439,6 +483,8 @@
           <div class="boutons" data-role="vues"></div>
           <div data-role="verdicts"></div>
           <div data-role="volets"></div>
+          <div data-role="efforts"></div>
+          <div data-role="ferraillage"></div>
         </section>
 
         <section aria-label="Section">

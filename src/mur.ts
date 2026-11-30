@@ -1,3 +1,4 @@
+  const consoles = new Map<string, ChargeConsoles>();
 /**
  * Mur de soutenement en L en beton arme, par metre de mur : stabilite externe
  * (EN 1997-1) et sections du voile et de la semelle (EN 1992-1-1).
@@ -370,10 +371,10 @@ function pousseesBandes(d: DonneesMur, Ka: number, phi: number) {
 /** Part d'une bande posee sur le talon : resultante et abscisse depuis le patin. */
 function bandesSurTalon(d: DonneesMur) {
   const { patin, eBas, talon } = d.geometrie;
-  const res: { indice: number; nature: 'G' | 'Q'; F: number; x: number }[] = [];
+  const res: { indice: number; nature: 'G' | 'Q'; F: number; x: number; q: number; x1: number; x2: number }[] = [];
   (d.remblai.charges ?? []).forEach((c, indice) => {
     const L = Math.min(c.distance + c.largeur, talon) - c.distance;
-    if (L > 0) res.push({ indice, nature: c.nature, F: c.q * L, x: patin + eBas + c.distance + L / 2 });
+    if (L > 0) res.push({ indice, nature: c.nature, F: c.q * L, x: patin + eBas + c.distance + L / 2, q: c.q, x1: patin + eBas + c.distance, x2: patin + eBas + c.distance + L });
   });
   return res;
 }
@@ -611,7 +612,112 @@ function pireSection(a: VerifSection | null, b: VerifSection): VerifSection {
   };
 }
 
+/**
+ * Chargement du voile, console depuis la tete : source unique des efforts au pied
+ * (sections) et le long du voile (diagrammes). Une bande est une pression
+ * uniforme k entre les profondeurs z1 et z2 (projection par diffusion).
+ */
+interface ChargeVoile {
+  KaG: number;
+  KaQ: number;
+  bandes: { k: number; z1: number; z2: number }[];
+}
+
+/** Moment et effort tranchant du voile a la profondeur s sous la tete (kN.m/m, kN/m). */
+function effortsVoile(ch: ChargeVoile, s: number): { M: number; V: number } {
+  let M = (ch.KaG * s ** 3) / 6 + (ch.KaQ * s ** 2) / 2;
+  let V = (ch.KaG * s ** 2) / 2 + ch.KaQ * s;
+  for (const x of ch.bandes) {
+    const zc = Math.min(s, x.z2);
+    if (zc <= x.z1) continue;
+    const F = x.k * (zc - x.z1);
+    V += F;
+    M += F * (s - (x.z1 + zc) / 2);
+  }
+  return { M, V };
+}
+
+/**
+ * Chargement du patin et du talon pour un cas de base : consoles depuis leur bord
+ * libre. Source unique des efforts a l'encastrement et le long des consoles.
+ */
+interface ChargeConsoles {
+  B: number;
+  xh: number;
+  patin: number;
+  talon: number;
+  wC: number;
+  wT: number;
+  fs: number;
+  /** Coin de terre : poids, abscisse du centre de gravite, et gamma tan(beta) (kN/m3). */
+  coin: { F: number; x: number; k: number };
+  surTalon: { f: number; F: number; x: number; q: number; x1: number; x2: number }[];
+  /** Composantes verticales de la poussee de calcul, appliquees en bout de talon (kN/m). */
+  Pv_d: number;
+  pression: (x: number) => number;
+  coupes: number[];
+}
+
+/** Patin a la distance s de son bord libre (m) : moment et effort tranchant (kN.m/m, kN/m). */
+function effortsPatin(ch: ChargeConsoles, s: number): { M: number; V: number } {
+  const rp = integrerPression(ch.pression, 0, s, s, ch.coupes);
+  return { V: rp.F - ch.wC * s, M: -rp.M - (ch.wC * s * s) / 2 };
+}
+
+/**
+ * Talon a la distance s de son bord libre (m) : poids et terres moins reaction du
+ * sol, et la charge concentree Pv_d en bout. Les bandes et le coin de terre sont
+ * integres sur la part situee au-dela de la section ; a l'encastrement, les
+ * resultantes du calcul de stabilite sont reprises telles quelles.
+ */
+function effortsTalon(ch: ChargeConsoles, s: number): { M: number; V: number } {
+  const complet = s >= ch.talon;
+  const xs = complet ? ch.xh : ch.B - s;
+  const rt = integrerPression(ch.pression, xs, ch.B, xs, ch.coupes);
+  let Fbandes = 0;
+  let Mbandes = 0;
+  for (const x of ch.surTalon) {
+    if (complet) {
+      Fbandes += x.f * x.F;
+      Mbandes += x.f * x.F * (x.x - xs);
+    } else if (x.x2 > xs) {
+      const a = Math.max(x.x1, xs);
+      const F = x.q * (x.x2 - a);
+      Fbandes += x.f * F;
+      Mbandes += x.f * F * ((a + x.x2) / 2 - xs);
+    }
+  }
+  let Fcoin: number;
+  let Mcoin: number;
+  if (complet) {
+    Fcoin = ch.fs * ch.coin.F;
+    Mcoin = ch.fs * ch.coin.F * (ch.coin.x - xs);
+  } else {
+    // Hauteur du coin proportionnelle a la distance y a la face du voile : k y.
+    const y0 = ch.talon - s;
+    const T = ch.talon;
+    Fcoin = (ch.fs * ch.coin.k * (T * T - y0 * y0)) / 2;
+    Mcoin = ch.fs * ch.coin.k * ((T ** 3 - y0 ** 3) / 3 - (y0 * (T * T - y0 * y0)) / 2);
+  }
+  return {
+    V: ch.wT * s + Fbandes + Fcoin + ch.Pv_d - rt.F,
+    M: (ch.wT * s * s) / 2 + Mbandes + Mcoin + ch.Pv_d * (ch.B - xs) - rt.M,
+  };
+}
+
+/** Resultat d'une combinaison et chargements dont il tire ses sections. */
+interface DetailCombinaison {
+  resultat: ResultatCombinaison;
+  voile: ChargeVoile;
+  /** Chargement des consoles de chaque cas dont la resultante est dans la base, par nom de cas. */
+  consoles: Map<string, ChargeConsoles>;
+}
+
 function calculerCombinaison(d: DonneesMur, c: Combinaison, ctx: ContexteSection, regles: Regles): ResultatCombinaison {
+  return calculerDetail(d, c, ctx, regles).resultat;
+}
+
+function calculerDetail(d: DonneesMur, c: Combinaison, ctx: ContexteSection, regles: Regles): DetailCombinaison {
   const b = blocs(d);
   const { h, es, eBas, patin, talon } = d.geometrie;
   const gamma = d.remblai.gamma;
@@ -665,16 +771,14 @@ function calculerCombinaison(d: DonneesMur, c: Combinaison, ctx: ContexteSection
   // Voile : console chargee par la poussee seule, N favorable.
   const KaG = gG * KaVoile * gamma;
   const KaQ = gQ * KaVoile * q;
-  let M_v = (KaG * h ** 3) / 6 + (KaQ * h ** 2) / 2;
-  let V_v = (KaG * h ** 2) / 2 + KaQ * h;
   // Le voile est l'ecran reel : la bande entiere se diffuse depuis son parement.
+  const chVoile: ChargeVoile = { KaG, KaQ, bandes: [] };
   for (const x of d.remblai.charges ?? []) {
     const p = projectionBande(x.distance, x.largeur, phi_d, h);
     if (!p) continue;
-    const F = facteur(x.nature) * Ka * x.q * (p.z2 - p.z1);
-    V_v += F;
-    M_v += F * (h - (p.z1 + p.z2) / 2);
+    chVoile.bandes.push({ k: facteur(x.nature) * Ka * x.q, z1: p.z1, z2: p.z2 });
   }
+  const { M: M_v, V: V_v } = effortsVoile(chVoile, h);
   const N_v = c.structure.gG_stb.valeur * (b.voileRect.F + b.voileTri.F);
   const voile = verifierSection(ctx, 'voile', c.nom, 'arriere', eBas * MM_PAR_M, As.voileArriere, As.voileAvant, N_v, M_v, V_v, As.fck, As.fyk);
 
@@ -729,11 +833,26 @@ function calculerCombinaison(d: DonneesMur, c: Combinaison, ctx: ContexteSection
       const pression = contrainteSol(V, e, b.B);
       const coupes = Math.abs(e) > b.B / 6 ? [e > 0 ? 3 * (milieu - e) : b.B - 3 * (milieu + e)] : [];
 
-      // Patin : reaction du sol moins poids de la semelle, console au nu du voile.
       const wC = fc * d.gammaBeton * es;
-      const rp = integrerPression(pression, 0, patin, patin, coupes);
-      const V_p = rp.F - wC * patin;
-      const Mp = -rp.M - (wC * patin * patin) / 2;
+      const wT = wC + fs * gamma * h + fq * q;
+      const ch: ChargeConsoles = {
+        B: b.B,
+        xh,
+        patin,
+        talon,
+        wC,
+        wT,
+        fs,
+        coin: { F: b.coin.F, x: b.coin.x, k: gamma * Math.tan(beta) },
+        surTalon,
+        Pv_d,
+        pression,
+        coupes,
+      };
+      consoles.set(nom, ch);
+
+      // Patin : reaction du sol moins poids de la semelle, console au nu du voile.
+      const { M: Mp, V: V_p } = effortsPatin(ch, patin);
       patinV = pireSection(
         patinV,
         Mp >= 0
@@ -742,12 +861,7 @@ function calculerCombinaison(d: DonneesMur, c: Combinaison, ctx: ContexteSection
       );
 
       // Talon : poids et terres moins reaction du sol, console au nu du voile.
-      const wT = wC + fs * gamma * h + fq * q;
-      const rt = integrerPression(pression, xh, b.B, xh, coupes);
-      // Talus : coin de terre a son centre de gravite et composantes verticales en bout de talon.
-      const V_t = wT * talon + surTalon.reduce((s, x) => s + x.f * x.F, 0) + fs * b.coin.F + Pv_d - rt.F;
-      const M_t =
-        (wT * talon * talon) / 2 + surTalon.reduce((s, x) => s + x.f * x.F * (x.x - xh), 0) + fs * b.coin.F * (b.coin.x - xh) + Pv_d * (b.B - xh) - rt.M;
+      const { M: M_t, V: V_t } = effortsTalon(ch, talon);
       talonV = pireSection(
         talonV,
         M_t >= 0
@@ -762,12 +876,45 @@ function calculerCombinaison(d: DonneesMur, c: Combinaison, ctx: ContexteSection
     // Aucun cas n'a de resultante dans la base : les sections ne sont pas calculables.
     throw new Error('La résultante sort de la base dans tous les cas : les sections ne sont pas calculables, revoir la géométrie.');
   }
-  return { nom: c.nom, poussee, phi_d: (phi_d * 180) / Math.PI, mu_d, pousseesCalcul, glissement, cas, portance, voile, patin: patinV, talon: talonV };
+  const resultat: ResultatCombinaison = { nom: c.nom, poussee, phi_d: (phi_d * 180) / Math.PI, mu_d, pousseesCalcul, glissement, cas, portance, voile, patin: patinV, talon: talonV };
+  return { resultat, voile: chVoile, consoles };
 }
 
 function nombreAffiche(valeur: number): string {
   if (!Number.isFinite(valeur)) return 'infini';
   return valeur.toFixed(3).replace('.', ',');
+}
+
+/** Controles des donnees et du profil de la 2e generation. */
+function verifierDonnees2e(d: DonneesMur2e, profil: Profil2e): void {
+  verifierProfil2e(profil);
+  verifierDonnees({ ...d, approche: 'DA1' });
+  positif(d.Dlower, 'D_lower', 'mm');
+  if (d.Dlower < 8) throw new Error("D_lower inférieur à 8 mm : hors du domaine de l'EN 1992-1-1:2023 (mm).");
+  if (d.fondation.deltaSurPhi > 1) throw new Error("k_interface ne peut pas dépasser 1 (EN 1997-3 §5.5.3) (-).");
+}
+
+/** Contexte des sections en 1re generation : materiaux et profil EC2. */
+function contexte1re(d: DonneesMur, norme: NormProfile): ContexteSection {
+  return {
+    beton: createConcrete(d.armatures.fck, norme),
+    acier: createSteel(d.armatures.fyk, E_S, norme),
+    norme,
+    a: d.armatures.a,
+  };
+}
+
+/** Contexte des sections en 2e generation : EN 1992-1-1:2023, f_cd = eta_cc k_tc f_ck / gamma_C. */
+function contexte2e(d: DonneesMur2e): ContexteSection {
+  const { fck, fyk } = d.armatures;
+  const norme: NormProfile = {
+    name: 'EN 1992-1-1:2023',
+    gammaC: 1.5,
+    gammaS: 1.15,
+    alphaCc: Math.min((FCK_REF_2023 / fck) ** (1 / 3), 1) * K_TC_2023,
+    nBands: ec2Recommended().nBands,
+  };
+  return { beton: createConcrete(fck, norme), acier: createSteel(fyk, E_S, norme), norme, a: d.armatures.a, Dlower: d.Dlower };
 }
 
 /**
@@ -783,12 +930,7 @@ export function verifierMur(d: DonneesMur, profil: ProfilMur, norme: NormProfile
   const b = blocs(d);
 
   // Profil EC2 fourni par l'outil (annexe nationale, lot E) ; recommande par defaut.
-  const ctx: ContexteSection = {
-    beton: createConcrete(d.armatures.fck, norme),
-    acier: createSteel(d.armatures.fyk, E_S, norme),
-    norme,
-    a: d.armatures.a,
-  };
+  const ctx = contexte1re(d, norme);
 
   // EQU : jeu propre, phi' divise par son gamma de A.2. Pas de portance ici.
   const phiE = phiCalcul(d.remblai.phi, profil.EQU.sol.gPhi.valeur);
@@ -831,23 +973,11 @@ export function verifierMur(d: DonneesMur, profil: ProfilMur, norme: NormProfile
  *  - voile verifie comme une poutre, sans les regles propres aux voiles.
  */
 export function verifierMur2e(d: DonneesMur2e, profil: Profil2e): ResultatMur {
-  verifierProfil2e(profil);
-  verifierDonnees({ ...d, approche: 'DA1' });
-  positif(d.Dlower, 'D_lower', 'mm');
-  if (d.Dlower < 8) throw new Error("D_lower inférieur à 8 mm : hors du domaine de l'EN 1992-1-1:2023 (mm).");
-  if (d.fondation.deltaSurPhi > 1) throw new Error("k_interface ne peut pas dépasser 1 (EN 1997-3 §5.5.3) (-).");
+  verifierDonnees2e(d, profil);
   const b = blocs(d as unknown as DonneesMur);
   const m = d as unknown as DonneesMur;
 
-  const { fck, fyk } = d.armatures;
-  const norme: NormProfile = {
-    name: 'EN 1992-1-1:2023',
-    gammaC: 1.5,
-    gammaS: 1.15,
-    alphaCc: Math.min((FCK_REF_2023 / fck) ** (1 / 3), 1) * K_TC_2023,
-    nBands: ec2Recommended().nBands,
-  };
-  const ctx: ContexteSection = { beton: createConcrete(fck, norme), acier: createSteel(fyk, E_S, norme), norme, a: d.armatures.a, Dlower: d.Dlower };
+  const ctx = contexte2e(d);
 
   // Basculement : phi' representatif, VC2(a) et VC2(b), le moins favorable.
   const phiRep = phiCalcul(d.remblai.phi, 1);
@@ -909,6 +1039,87 @@ export function verifierMur2e(d: DonneesMur2e, profil: Profil2e): ResultatMur {
   if (!d.stabilite) return r;
   const cercle = d.stabilite.cercle;
   return { ...r, stabilite: combinaisonsStabilite2g(d.consequences, profil2g()).map((cb) => stabiliteCombinaison(m, cb, cercle)) };
+}
+
+/** Point d'un diagramme : s depuis le bord libre (m), moment (kN.m/m) et effort tranchant (kN/m). */
+export interface PointEffort {
+  s: number;
+  M: number;
+  V: number;
+}
+
+/**
+ * Diagramme des efforts d'une console du mur (voile, patin ou talon), pour son cas
+ * gouvernant en flexion.
+ *
+ * Signes : M est celui des sections de `verifierMur`, positif quand la face tendue
+ * du cas est la face arriere (voile), basse (patin) ou haute (talon), negatif de
+ * l'autre cote ; V est l'effort tranchant signe de la meme coupe, dont la valeur
+ * absolue est le V_Ed des sections. N est neglige, comme pour les sections.
+ */
+export interface DiagrammeElement {
+  element: 'voile' | 'patin' | 'talon';
+  /** Nom du cas gouvernant en flexion de l'element (= VerifSection.casFlexion). */
+  cas: string;
+  /** s = 0 au bord libre (tete du voile, bout du patin, bout du talon), s croissant vers l'encastrement. */
+  points: PointEffort[];
+}
+
+const POINTS_DIAGRAMME = 21;
+
+/** Abscisses du diagramme : grille reguliere de 21 points et abscisses de rupture de pente, bornees a [0 ; L]. */
+function abscissesDiagramme(L: number, coupes: number[]): number[] {
+  const s = Array.from({ length: POINTS_DIAGRAMME }, (_, i) => (L * i) / (POINTS_DIAGRAMME - 1));
+  const tous = [...s, ...coupes.filter((c) => c > 0 && c < L)].sort((u, v) => u - v);
+  return tous.filter((v, i) => i === 0 || v - tous[i - 1] > 1e-9 * L);
+}
+
+/** Pour chaque element, le detail de la combinaison ou la flexion est la plus chargee, puis le diagramme de son cas. */
+function diagrammesDe(d: DonneesMur, details: DetailCombinaison[]): DiagrammeElement[] {
+  const { h, patin, talon } = d.geometrie;
+  const pire = (nom: 'voile' | 'patin' | 'talon') => details.reduce((a, x) => (x.resultat[nom].tauxFlexion > a.resultat[nom].tauxFlexion ? x : a));
+
+  const dv = pire('voile');
+  const voile: DiagrammeElement = {
+    element: 'voile',
+    cas: dv.resultat.voile.casFlexion,
+    points: abscissesDiagramme(h, dv.voile.bandes.flatMap((x) => [x.z1, x.z2])).map((s) => ({ s, ...effortsVoile(dv.voile, s) })),
+  };
+
+  const elementConsole = (nom: 'patin' | 'talon'): DiagrammeElement => {
+    const dd = pire(nom);
+    const cas = dd.resultat[nom].casFlexion;
+    const ch = dd.consoles.get(cas);
+    if (!ch) throw new Error(`Cas ${cas} sans chargement de console : diagramme impossible.`);
+    if (nom === 'patin') {
+      return { element: nom, cas, points: abscissesDiagramme(patin, ch.coupes).map((s) => ({ s, ...effortsPatin(ch, s) })) };
+    }
+    const coupes = [...ch.coupes, ...ch.surTalon.flatMap((x) => [x.x1, x.x2])].map((x) => ch.B - x);
+    return { element: nom, cas, points: abscissesDiagramme(talon, coupes).map((s) => ({ s, ...effortsTalon(ch, s) })) };
+  };
+  return [voile, elementConsole('patin'), elementConsole('talon')];
+}
+
+/**
+ * Diagrammes de M et V du voile, du patin et du talon (1re generation), pour le cas
+ * gouvernant en flexion de chaque element. Memes chargements, memes coefficients et
+ * memes fonctions que les sections de `verifierMur` : le dernier point de chaque
+ * diagramme redonne M_Ed et V_Ed du tableau des sections.
+ */
+export function diagrammesEfforts(d: DonneesMur, profil: ProfilMur, norme: NormProfile = ec2Recommended()): DiagrammeElement[] {
+  verifierProfil(profil);
+  verifierDonnees(d);
+  const ctx = contexte1re(d, norme);
+  return diagrammesDe(d, combinaisons(d.approche, profil).map((c) => calculerDetail(d, c, ctx, REGLES_1RE)));
+}
+
+/** Diagrammes de M et V en 2e generation : meme principe que `diagrammesEfforts`, regles de `verifierMur2e`. */
+export function diagrammesEfforts2e(d: DonneesMur2e, profil: Profil2e): DiagrammeElement[] {
+  verifierDonnees2e(d, profil);
+  const m = d as unknown as DonneesMur;
+  const ctx = contexte2e(d);
+  const regles = regles2e(d);
+  return diagrammesDe(m, combinaisons2e(d.approche, d.consequences, profil).map((c) => calculerDetail(m, c, ctx, regles)));
 }
 
 /** Les taux par nature de constat, et le verdict. */

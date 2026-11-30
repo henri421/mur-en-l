@@ -47,16 +47,16 @@ export type Calcul = {
 const LARGEUR = 640;
 
 /** Nombre affiche ; 0 pour une valeur absente ou non finie. */
-const nb = (v: number | undefined, decimales: number): string => {
+export const nb = (v: number | undefined, decimales: number): string => {
   const n = Number(v);
   return nombreAffiche(Number.isFinite(n) ? n : 0, decimales);
 };
 
 /** Attribut numerique, jamais `NaN` ni `Infinity`. */
-const attr = (v: number): string => (Number.isFinite(v) ? String(Number(v.toFixed(2))) : '0');
+export const attr = (v: number): string => (Number.isFinite(v) ? String(Number(v.toFixed(2))) : '0');
 
 /** Tout texte de SVG. */
-const tx = (s: string): string => notationSvg(s);
+export const tx = (s: string): string => notationSvg(s);
 
 /** Nom de la premiere vue : celle du renversement. */
 const premiereVue = (r: ResultatMur): string => r.renversement.cas ?? 'EQU';

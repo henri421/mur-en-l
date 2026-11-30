@@ -628,6 +628,13 @@ svg .contrainte { fill: var(--compression); fill-opacity: 0.12; stroke: var(--co
 svg .contrainte-fleche { stroke: var(--compression); stroke-width: 1; }
 svg .meyer { fill: none; stroke: var(--traction); stroke-dasharray: 5 3; stroke-width: 1.5; }
 svg .legende { fill: var(--texte-faible); font-size: 11px; font-family: var(--sans); }
+svg .diagramme-v { fill: var(--compression); fill-opacity: 0.1; stroke: var(--compression); stroke-width: 1; }
+svg .courbe-effort { fill: none; stroke: var(--texte); stroke-width: 1.4; }
+svg .axe-effort { stroke: var(--texte-doux); stroke-width: 1; }
+svg .separateur { stroke: var(--bordure); stroke-width: 1; }
+svg .nappe { stroke: var(--compression); stroke-width: 2; stroke-linecap: round; fill: none; }
+svg .nappe-tendue { stroke: var(--traction); stroke-width: 4; }
+svg .nappe-vide { stroke-dasharray: 4 4; stroke-width: 1; opacity: 0.6; }
 
 
 /* Barre des feuilles de calcul (projets de la suite) : alignee sur la page. */

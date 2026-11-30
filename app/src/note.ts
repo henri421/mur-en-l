@@ -8,7 +8,9 @@
 import { avertissement2eGeneration, avertissementAnnexeLu, versElementsNote } from 'aedificium-ui';
 import type { ElementNote, LigneResultat, NoteDeCalcul, VerificationNote } from 'aedificium-ui';
 import type { ResultatMur, VerifSection } from '../../src/mur';
-import type { Calcul, ResultatAffiche } from './form';
+import { diagrammesDuCalcul, type Calcul, type ResultatAffiche } from './form';
+import { effortsSvg } from './efforts-dessin';
+import { ferraillageSvg } from './ferraillage-dessin';
 import { coupe, projectionSvg, vuesDisponibles } from './dessin';
 import { phrase, textes } from './textes';
 import { blocEntrees, blocsCalcul, messageDErreur } from './vue';
@@ -176,6 +178,10 @@ export function noteDuCalcul(
   const lignes = (s: Section): LigneResultat[] => entrees.lignes.filter((l) => sectionDe(l.symbole) === s);
 
   const calculs: ElementNote[] = [...blocsCalcul(r).map((b): ElementNote => ({ type: 'bloc', bloc: b })), ...etapesTranchant(r, n)];
+  const efforts = effortsSvg(diagrammesDuCalcul(calcul));
+  if (efforts !== '') calculs.push({ type: 'figure', svg: efforts, legende: t.efforts.legende });
+  const ferraillage = ferraillageSvg(calcul, r);
+  if (ferraillage !== '') calculs.push({ type: 'figure', svg: ferraillage, legende: t.ferraillage.legende });
 
   const projection = projectionSvg(calcul, r.combinaisons[0].phi_d);
   const charges: ElementNote[] = [bloc(t.vue.entrees.titre, lignes('charges'))];

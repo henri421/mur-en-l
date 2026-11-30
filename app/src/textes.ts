@@ -15,6 +15,7 @@ const FR = {
     format: (recu: string, attendu: string) => `Fichier de format ${recu} : attendu ${attendu}.`,
     rienAExporter: 'Aucun calcul valide à exporter : corriger la saisie.',
     nouvelleVersion: 'Une nouvelle version est disponible. Recharger maintenant ?',
+    diametreCourant: (champ: string, brut: string) => `${champ} : diamètre courant attendu (6, 8, 10, 12, 14, 16, 20, 25, 32 ou 40 mm), reçu « ${brut} ».`,
   },
   coupe: {
     ecranVirtuel: 'écran virtuel',
@@ -31,6 +32,40 @@ const FR = {
     portance: "portance, Prandtl sous B'",
     cercle: 'cercle de glissement',
     legende: "Échelle unique. Mécanismes des cas les plus sollicités ; le Prandtl est indicatif (φ' caractéristique).",
+  },
+  efforts: {
+    titre: 'Efforts internes du cas gouvernant en flexion',
+    voile: 'Voile',
+    patin: 'Patin',
+    talon: 'Talon',
+    moment: 'M (kN·m/m)',
+    tranchant: 'V (kN/m)',
+    libre: 'bord libre',
+    encastrement: 'encastrement',
+    maximum: 'max.',
+    tendue: {
+      arriere: 'face tendue : arrière',
+      avant: 'face tendue : avant',
+      haut: 'face tendue : haut',
+      bas: 'face tendue : bas',
+    },
+    legende:
+      'Moment M et effort tranchant V du voile, du patin et du talon, pour le cas gouvernant en flexion de chaque élément, du bord libre à l’encastrement. Le moment est tracé du côté de la face tendue.',
+  },
+  ferraillage: {
+    titre: 'Coupe du ferraillage',
+    aire: 'A_s',
+    nappe: {
+      voileArriere: 'voile, côté remblai',
+      voileAvant: 'voile, côté avant',
+      semelleHaut: 'semelle, nappe haute',
+      semelleBas: 'semelle, nappe basse',
+    },
+    aucune: 'aucune',
+    cote: 'a',
+    tendue: 'nappe tendue',
+    legende:
+      'Nappes saisies, à la distance a des parements. Nappe tendue du cas gouvernant en flexion en trait épais. Retours d’ancrage schématiques au pied du voile, non dimensionnés.',
   },
   note: {
     element: 'Mur en L',
@@ -209,6 +244,7 @@ const EN: Textes = {
     format: (recu: string, attendu: string) => `File of format ${recu}: expected ${attendu}.`,
     rienAExporter: 'No valid calculation to export: correct the input.',
     nouvelleVersion: 'A new version is available. Reload now?',
+    diametreCourant: (champ: string, brut: string) => `${champ}: standard bar diameter expected (6, 8, 10, 12, 14, 16, 20, 25, 32 or 40 mm), got “${brut}”.`,
   },
   coupe: {
     ecranVirtuel: 'virtual screen',
@@ -225,6 +261,40 @@ const EN: Textes = {
     portance: "bearing, Prandtl under B'",
     cercle: 'slip circle',
     legende: "True scale. Mechanisms of the most loaded cases; the Prandtl is indicative (characteristic φ').",
+  },
+  efforts: {
+    titre: 'Internal forces of the governing bending case',
+    voile: 'Wall',
+    patin: 'Toe',
+    talon: 'Heel',
+    moment: 'M (kN·m/m)',
+    tranchant: 'V (kN/m)',
+    libre: 'free edge',
+    encastrement: 'fixed end',
+    maximum: 'max.',
+    tendue: {
+      arriere: 'tension face: back',
+      avant: 'tension face: front',
+      haut: 'tension face: top',
+      bas: 'tension face: bottom',
+    },
+    legende:
+      'Bending moment M and shear force V of the wall, toe and heel, for the governing bending case of each element, from the free edge to the fixed end. The moment is plotted on the tension face side.',
+  },
+  ferraillage: {
+    titre: 'Reinforcement section',
+    aire: 'A_s',
+    nappe: {
+      voileArriere: 'wall, backfill side',
+      voileAvant: 'wall, front side',
+      semelleHaut: 'base slab, top layer',
+      semelleBas: 'base slab, bottom layer',
+    },
+    aucune: 'none',
+    cote: 'a',
+    tendue: 'tension layer',
+    legende:
+      'Reinforcement layers as entered, at distance a from the faces. Tension layer of the governing bending case drawn thick. Anchorage returns at the wall base are schematic and not sized.',
   },
   note: {
     element: 'L-shaped wall',
