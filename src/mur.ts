@@ -31,12 +31,11 @@
  */
 
 import {
+  armatureMinimaleFlexion,
+  armatureRequise as armatureRequiseCommune,
   createConcrete,
   createSteel,
   ec2Recommended,
-  fctmDepuisFck,
-  minimumFlexuralArea2004,
-  minimumFlexuralArea2023,
   rectangularSection,
   cheminTranchantSansCadres,
   cheminTranchantSansCadres2023,
@@ -563,9 +562,15 @@ function sectionMetre(c: ContexteSection, hauteur: number, tendue: number, oppos
 
 /** As,min de l'EN 1992-1-1 §9.2.1.1, eq. 9.1N (mm2/m). */
 function armatureMinimale(c: ContexteSection, hauteur: number, fck: number, fyk: number): number {
-  // 2e generation : M_cr / (f_yk z), EN 1992-1-1:2023 (12.1), z = 0,9 d.
-  if (c.Dlower !== undefined) return minimumFlexuralArea2023(fck, fyk, LARGEUR_MM, hauteur, hauteur - c.a);
-  return minimumFlexuralArea2004(fctmDepuisFck(fck), fyk, LARGEUR_MM, hauteur - c.a);
+  // 2e generation : EN 1992-1-1:2023 (12.1) ; 1re generation : eq. 9.1N. Formules dans beton-ec2.
+  return armatureMinimaleFlexion({
+    generation: c.Dlower !== undefined ? '2023' : '2004',
+    fck,
+    fyk,
+    b_t: LARGEUR_MM,
+    h: hauteur,
+    d: hauteur - c.a,
+  });
 }
 
 function verifierSection(
@@ -607,22 +612,15 @@ const FRACTION_AS_MAX = 0.2;
  * Armature tendue requise : M_Rd(A) = M_Ed par dichotomie, avec la meme section (sectionMetre),
  * la meme armature opposee, le meme effort normal et les memes materiaux que verifierSection.
  */
-function armatureRequise(c: ContexteSection, hauteur: number, opposee: number, N: number, M: number): number | null {
+function armatureRequise(c: ContexteSection, hauteur: number, N: number, M: number): number | null {
   if (!(M > 0)) return null;
-  const mrd = (A: number): number => {
-    const r = verifyUniaxial(sectionMetre(c, hauteur, A, opposee), { N, M: 0 }, c.norme);
-    return r.converged ? Math.abs(r.M_Rd) : 0;
-  };
-  if (mrd(0) >= M) return 0;
-  let hi = FRACTION_AS_MAX * LARGEUR_MM * hauteur;
-  if (mrd(hi) < M) return Infinity;
-  let lo = 0;
-  for (let i = 0; i < 60 && hi - lo > 1e-6 * hi; i++) {
-    const mid = (lo + hi) / 2;
-    if (mrd(mid) >= M) hi = mid;
-    else lo = mid;
-  }
-  return hi;
+  const r = armatureRequiseCommune((A, A2) => sectionMetre(c, hauteur, A, A2), M, c.norme, {
+    Amax: FRACTION_AS_MAX * LARGEUR_MM * hauteur,
+    N,
+  });
+  if (r.statut === 'hors-domaine') return Infinity;
+  // La dichotomie commune rend ~1e-7 mm2/m quand M_Rd(0) >= M_Ed : c'est l'armature nulle (0).
+  return r.As < 1e-3 ? 0 : r.As;
 }
 
 /** Renseigne As_req d'une section finale (voile, patin ou talon). */
@@ -634,7 +632,7 @@ function avecArmatureRequise(c: ContexteSection, s: VerifSection, hauteur: numbe
   // Sans la nappe opposee : avec une nappe tendue presque nulle, l'axe neutre remonte au-dessus
   // d'elle et elle travaillerait en traction a bras de levier minuscule (A_s,req sans sens).
   void opposee;
-  return { ...s, As_req: armatureRequise(c, hauteur, 0, N, s.M_Ed) };
+  return { ...s, As_req: armatureRequise(c, hauteur, N, s.M_Ed) };
 }
 
 /**
