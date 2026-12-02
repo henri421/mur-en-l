@@ -51,7 +51,7 @@
 
             <div class="groupe" data-groupe="1re">
               <label>
-                <span>Calculation approach</span>
+                <span data-aide="approche1">Calculation approach</span>
                 <select data-champ="approche1">
                   <option value="DA1">DA1</option>
                   <option value="DA2">DA2</option>
@@ -59,7 +59,7 @@
                 </select>
               </label>
               <label>
-                <span>National Annex</span>
+                <span data-aide="annexe">National Annex</span>
                 <select data-champ="annexe">
                   <option value="recommande">Recommended values</option>
                   <option value="lu">Luxembourg (AN-LU:2020, to be checked)</option>
@@ -70,7 +70,7 @@
 
             <div class="groupe" data-groupe="2e">
               <label>
-                <span>Approach combination</span>
+                <span data-aide="approche2">Approach combination</span>
                 <select data-champ="approche2">
                   <option value="a+b">a + b</option>
                   <option value="c">c</option>
@@ -78,7 +78,7 @@
                 </select>
               </label>
               <label>
-                <span>Consequence class</span>
+                <span data-aide="consequences">Consequence class</span>
                 <select data-champ="consequences">
                   <option value="CC1">CC1</option>
                   <option value="CC2">CC2</option>
@@ -87,14 +87,14 @@
               </label>
               <label class="case">
                 <input type="checkbox" data-champ="dimensionsControlees" />
-                <span>Controlled dimensions</span>
+                <span data-aide="dimensionsControlees">Controlled dimensions</span>
               </label>
               <label class="case">
                 <input type="checkbox" data-champ="profondeurComptee" />
-                <span>Embedment depth counted</span>
+                <span data-aide="profondeurComptee">Embedment depth counted</span>
               </label>
               <label>
-                <span>Depth D<sub>lower</sub> (cm)</span>
+                <span data-aide="Dlower">Aggregate D<sub>lower</sub> (mm)</span>
                 <input type="text" inputmode="decimal" data-champ="Dlower" />
               </label>
             </div>
@@ -103,7 +103,7 @@
           <fieldset>
             <legend>Wall type</legend>
             <label>
-              <span>Wall type</span>
+              <span data-aide="typeMur">Wall type</span>
               <select data-champ="typeMur">
                 <option value="L">L-shaped wall (reinforced concrete)</option>
                 <option value="poids">Gravity wall (concrete or masonry)</option>
@@ -114,31 +114,31 @@
           <fieldset data-type-mur="L">
             <legend>Wall geometry</legend>
             <label>
-              <span>Wall height h (m)</span>
+              <span data-aide="h">Wall height h (m)</span>
               <input type="text" inputmode="decimal" data-champ="h" />
             </label>
             <label>
-              <span>Top thickness e<sub>top</sub> (m)</span>
+              <span data-aide="eHaut">Top thickness e<sub>top</sub> (m)</span>
               <input type="text" inputmode="decimal" data-champ="eHaut" />
             </label>
             <label>
-              <span>Bottom thickness e<sub>bottom</sub> (m)</span>
+              <span data-aide="eBas">Bottom thickness e<sub>bottom</sub> (m)</span>
               <input type="text" inputmode="decimal" data-champ="eBas" />
             </label>
             <label>
-              <span>Base slab thickness e<sub>s</sub> (m)</span>
+              <span data-aide="es">Base slab thickness e<sub>s</sub> (m)</span>
               <input type="text" inputmode="decimal" data-champ="es" />
             </label>
             <label>
-              <span>Toe length (m)</span>
+              <span data-aide="patin">Toe length (m)</span>
               <input type="text" inputmode="decimal" data-champ="patin" />
             </label>
             <label>
-              <span>Heel length (m)</span>
+              <span data-aide="talon">Heel length (m)</span>
               <input type="text" inputmode="decimal" data-champ="talon" />
             </label>
             <label>
-              <span>Concrete unit weight γ<sub>concrete</sub> (kN/m³)</span>
+              <span data-aide="gammaBeton">Concrete unit weight γ<sub>concrete</sub> (kN/m³)</span>
               <input type="text" inputmode="decimal" data-champ="gammaBeton" />
             </label>
           </fieldset>
@@ -146,39 +146,39 @@
           <fieldset data-type-mur="poids">
             <legend>Gravity wall geometry</legend>
             <label>
-              <span>Base width B (m)</span>
+              <span data-aide="pB">Base width B (m)</span>
               <input type="text" inputmode="decimal" data-champ="pB" />
             </label>
             <label>
-              <span>Total height H (m)</span>
+              <span data-aide="pH">Total height H (m)</span>
               <input type="text" inputmode="decimal" data-champ="pH" />
             </label>
             <label>
-              <span>Top width (m)</span>
+              <span data-aide="pBTete">Top width (m)</span>
               <input type="text" inputmode="decimal" data-champ="pBTete" />
             </label>
             <label>
-              <span>Plinth height (m), 0 without plinth</span>
+              <span data-aide="pHSocle">Plinth height (m), 0 without plinth</span>
               <input type="text" inputmode="decimal" data-champ="pHSocle" />
             </label>
             <label>
-              <span>Front face set-back on the plinth (m)</span>
+              <span data-aide="pDebordAvant">Front face set-back on the plinth (m)</span>
               <input type="text" inputmode="decimal" data-champ="pDebordAvant" />
             </label>
             <label>
-              <span>Back set-back on the plinth (m)</span>
+              <span data-aide="pDebordArriere">Back set-back on the plinth (m)</span>
               <input type="text" inputmode="decimal" data-champ="pDebordArriere" />
             </label>
             <label>
-              <span>Offset of the top of the back towards the backfill (m)</span>
+              <span data-aide="pDxDos">Offset of the top of the back towards the backfill (m)</span>
               <input type="text" inputmode="decimal" data-champ="pDxDos" />
             </label>
             <label>
-              <span>Wall unit weight γ<sub>wall</sub> (kN/m³)</span>
+              <span data-aide="gammaMur">Wall unit weight γ<sub>wall</sub> (kN/m³)</span>
               <input type="text" inputmode="decimal" data-champ="gammaMur" />
             </label>
             <label>
-              <span>Irregular backfill: points “dx z ; dx z” (m)</span>
+              <span data-aide="terrainPoids">Irregular backfill: points “dx z ; dx z” (m)</span>
               <input type="text" data-champ="terrainPoids" placeholder="2 0,7 ; 9 0,7" />
             </label>
             <p class="note">Empty: plane slope at β. Otherwise, dx behind the rear top corner and z above the top, extended horizontally beyond the last point; replaces β, earth pressure by trial wedges.</p>
@@ -190,15 +190,15 @@
           <fieldset data-type-mur="poids">
             <legend>Gravity wall joints</legend>
             <label>
-              <span>Allowable compressive stress (MPa)</span>
+              <span data-aide="fAdm">Allowable compressive stress (MPa)</span>
               <input type="text" inputmode="decimal" data-champ="fAdm" />
             </label>
             <label>
-              <span>Joint friction tan φ</span>
+              <span data-aide="tanPhiJoint">Joint friction tan φ</span>
               <input type="text" inputmode="decimal" data-champ="tanPhiJoint" />
             </label>
             <label>
-              <span>Required F, joint sliding</span>
+              <span data-aide="FminJoint">Required F, joint sliding</span>
               <input type="text" inputmode="decimal" data-champ="FminJoint" />
             </label>
             <p class="note">
@@ -209,27 +209,27 @@
           <fieldset>
             <legend>Backfill</legend>
             <label>
-              <span>Backfill unit weight γ (kN/m³)</span>
+              <span data-aide="gamma">Backfill unit weight γ (kN/m³)</span>
               <input type="text" inputmode="decimal" data-champ="gamma" />
             </label>
             <label>
-              <span>Internal friction angle φ’<sub>k</sub> (°)</span>
+              <span data-aide="phi">Internal friction angle φ’<sub>k</sub> (°)</span>
               <input type="text" inputmode="decimal" data-champ="phi" />
             </label>
             <label>
-              <span>Uniform surcharge q (kN/m²)</span>
+              <span data-aide="q">Uniform surcharge q (kN/m²)</span>
               <input type="text" inputmode="decimal" data-champ="q" />
             </label>
             <label data-type-mur="L">
-              <span>Share of K<sub>a</sub> (%), the rest in K<sub>0</sub></span>
+              <span data-aide="partKa">Share of K<sub>a</sub> (%), the rest in K<sub>0</sub></span>
               <input type="text" inputmode="decimal" data-champ="partKa" />
             </label>
             <label>
-              <span>Slope inclination β (°)</span>
+              <span data-aide="beta">Slope inclination β (°)</span>
               <input type="text" inputmode="decimal" data-champ="beta" />
             </label>
             <label data-type-mur="poids">
-              <span>Soil-wall friction on the back δ (°)</span>
+              <span data-aide="deltaDos">Soil-wall friction on the back δ (°)</span>
               <input type="text" inputmode="decimal" data-champ="deltaDos" />
             </label>
           </fieldset>
@@ -263,15 +263,15 @@
           <fieldset>
             <legend>Foundation</legend>
             <label>
-              <span>Internal friction angle of the bearing soil φ’<sub>k</sub> (°)</span>
+              <span data-aide="phiBase">Internal friction angle of the bearing soil φ’<sub>k</sub> (°)</span>
               <input type="text" inputmode="decimal" data-champ="phiBase" />
             </label>
             <label>
-              <span>Ratio δ<sub>k</sub> over φ’<sub>k</sub></span>
+              <span data-aide="deltaSurPhi">Ratio δ<sub>k</sub> over φ’<sub>k</sub></span>
               <input type="text" inputmode="decimal" data-champ="deltaSurPhi" />
             </label>
             <label>
-              <span>Bearing mode</span>
+              <span data-aide="modePortance">Bearing mode</span>
               <select data-champ="modePortance">
                 <option value="annexeD" data-portance="annexeD">Annex D</option>
                 <option value="saisie" data-portance="saisie">Direct input</option>
@@ -280,28 +280,28 @@
 
             <div class="groupe" data-portance-groupe="annexeD">
               <label>
-                <span>Cohesion of the bearing soil c’<sub>k</sub> (kPa)</span>
+                <span data-aide="c">Cohesion of the bearing soil c’<sub>k</sub> (kPa)</span>
                 <input type="text" inputmode="decimal" data-champ="c" />
               </label>
               <label>
-                <span>Unit weight of the bearing soil γ (kN/m³)</span>
+                <span data-aide="gammaBase">Unit weight of the bearing soil γ (kN/m³)</span>
                 <input type="text" inputmode="decimal" data-champ="gammaBase" />
               </label>
               <label>
-                <span>Embedment depth D (m)</span>
+                <span data-aide="D">Embedment depth D (m)</span>
                 <input type="text" inputmode="decimal" data-champ="D" />
               </label>
             </div>
 
             <div class="groupe" data-portance-groupe="saisie">
               <label>
-                <span>Design resistance q<sub>Rd</sub> (kPa)</span>
+                <span data-aide="qRd">Design resistance q<sub>Rd</sub> (kPa)</span>
                 <input type="text" inputmode="decimal" data-champ="qRd" />
               </label>
             </div>
 
             <label>
-              <span>Passive resistance in front of the toe (%)</span>
+              <span data-aide="butee">Passive resistance in front of the toe (%)</span>
               <input type="text" inputmode="decimal" data-champ="butee" />
             </label>
             <p class="note">
@@ -312,92 +312,92 @@
           <fieldset data-type-mur="L">
             <legend>Reinforcement</legend>
             <label>
-              <span>Concrete strength f<sub>ck</sub> (MPa)</span>
+              <span data-aide="fck">Concrete strength f<sub>ck</sub> (MPa)</span>
               <input type="text" inputmode="decimal" data-champ="fck" />
             </label>
             <label>
-              <span>Steel yield strength f<sub>yk</sub> (MPa)</span>
+              <span data-aide="fyk">Steel yield strength f<sub>yk</sub> (MPa)</span>
               <input type="text" inputmode="decimal" data-champ="fyk" />
             </label>
             <label>
-              <span>Nominal cover a (mm)</span>
+              <span data-aide="a">Nominal cover a (mm)</span>
               <input type="text" inputmode="decimal" data-champ="a" />
             </label>
 
             <label>
-              <span>Wall, back, input</span>
+              <span data-aide="voileArriere.mode">Wall, back, input</span>
               <select data-champ="voileArriere.mode">
                 <option value="barres">Diameter and spacing</option>
                 <option value="aire">Area per metre</option>
               </select>
             </label>
             <label data-arm="voileArriere" data-arm-mode="barres">
-              <span>Wall, back, diameter (mm)</span>
+              <span data-aide="voileArriere.diametre">Wall, back, diameter (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileArriere.diametre" />
             </label>
             <label data-arm="voileArriere" data-arm-mode="barres">
-              <span>Wall, back, spacing (mm)</span>
+              <span data-aide="voileArriere.espacement">Wall, back, spacing (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileArriere.espacement" />
             </label>
             <label data-arm="voileArriere" data-arm-mode="aire">
-              <span>Wall, back, area (mm²/m)</span>
+              <span data-aide="voileArriere.aire">Wall, back, area (mm²/m)</span>
               <input type="text" inputmode="decimal" data-champ="voileArriere.aire" />
             </label>
             <label>
-              <span>Wall, front, input</span>
+              <span data-aide="voileAvant.mode">Wall, front, input</span>
               <select data-champ="voileAvant.mode">
                 <option value="barres">Diameter and spacing</option>
                 <option value="aire">Area per metre</option>
               </select>
             </label>
             <label data-arm="voileAvant" data-arm-mode="barres">
-              <span>Wall, front, diameter (mm)</span>
+              <span data-aide="voileAvant.diametre">Wall, front, diameter (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileAvant.diametre" />
             </label>
             <label data-arm="voileAvant" data-arm-mode="barres">
-              <span>Wall, front, spacing (mm)</span>
+              <span data-aide="voileAvant.espacement">Wall, front, spacing (mm)</span>
               <input type="text" inputmode="decimal" data-champ="voileAvant.espacement" />
             </label>
             <label data-arm="voileAvant" data-arm-mode="aire">
-              <span>Wall, front, area (mm²/m)</span>
+              <span data-aide="voileAvant.aire">Wall, front, area (mm²/m)</span>
               <input type="text" inputmode="decimal" data-champ="voileAvant.aire" />
             </label>
             <label>
-              <span>Base, top, input</span>
+              <span data-aide="semelleHaut.mode">Base, top, input</span>
               <select data-champ="semelleHaut.mode">
                 <option value="barres">Diameter and spacing</option>
                 <option value="aire">Area per metre</option>
               </select>
             </label>
             <label data-arm="semelleHaut" data-arm-mode="barres">
-              <span>Base, top, diameter (mm)</span>
+              <span data-aide="semelleHaut.diametre">Base, top, diameter (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleHaut.diametre" />
             </label>
             <label data-arm="semelleHaut" data-arm-mode="barres">
-              <span>Base, top, spacing (mm)</span>
+              <span data-aide="semelleHaut.espacement">Base, top, spacing (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleHaut.espacement" />
             </label>
             <label data-arm="semelleHaut" data-arm-mode="aire">
-              <span>Base, top, area (mm²/m)</span>
+              <span data-aide="semelleHaut.aire">Base, top, area (mm²/m)</span>
               <input type="text" inputmode="decimal" data-champ="semelleHaut.aire" />
             </label>
             <label>
-              <span>Base, bottom, input</span>
+              <span data-aide="semelleBas.mode">Base, bottom, input</span>
               <select data-champ="semelleBas.mode">
                 <option value="barres">Diameter and spacing</option>
                 <option value="aire">Area per metre</option>
               </select>
             </label>
             <label data-arm="semelleBas" data-arm-mode="barres">
-              <span>Base, bottom, diameter (mm)</span>
+              <span data-aide="semelleBas.diametre">Base, bottom, diameter (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleBas.diametre" />
             </label>
             <label data-arm="semelleBas" data-arm-mode="barres">
-              <span>Base, bottom, spacing (mm)</span>
+              <span data-aide="semelleBas.espacement">Base, bottom, spacing (mm)</span>
               <input type="text" inputmode="decimal" data-champ="semelleBas.espacement" />
             </label>
             <label data-arm="semelleBas" data-arm-mode="aire">
-              <span>Base, bottom, area (mm²/m)</span>
+              <span data-aide="semelleBas.aire">Base, bottom, area (mm²/m)</span>
               <input type="text" inputmode="decimal" data-champ="semelleBas.aire" />
             </label>
           </fieldset>
@@ -406,10 +406,10 @@
             <legend>Overall stability</legend>
             <label class="case">
               <input type="checkbox" data-champ="stabilite" />
-              <span>Check overall stability (Bishop circle)</span>
+              <span data-aide="stabilite">Check overall stability (Bishop circle)</span>
             </label>
             <label>
-              <span>Circle search mode</span>
+              <span data-aide="modeCercle">Circle search mode</span>
               <select data-champ="modeCercle">
                 <option value="recherche">Critical circle search</option>
                 <option value="impose">Imposed circle</option>
@@ -417,15 +417,15 @@
             </label>
             <div class="groupe">
               <label>
-                <span>Centre abscissa x<sub>c</sub> (m)</span>
+                <span data-aide="xc">Centre abscissa x<sub>c</sub> (m)</span>
                 <input type="text" inputmode="decimal" data-champ="xc" />
               </label>
               <label>
-                <span>Centre ordinate y<sub>c</sub> (m)</span>
+                <span data-aide="yc">Centre ordinate y<sub>c</sub> (m)</span>
                 <input type="text" inputmode="decimal" data-champ="yc" />
               </label>
               <label>
-                <span>Radius R (m)</span>
+                <span data-aide="R">Radius R (m)</span>
                 <input type="text" inputmode="decimal" data-champ="R" />
               </label>
             </div>
@@ -439,18 +439,18 @@
             <legend>Classical method</legend>
             <label class="case">
               <input type="checkbox" data-champ="methodeClassique" />
-              <span>Show global factors</span>
+              <span data-aide="methodeClassique">Show global factors</span>
             </label>
             <label>
-              <span>Required F, overturning</span>
+              <span data-aide="FminRenversement">Required F, overturning</span>
               <input type="text" inputmode="decimal" data-champ="FminRenversement" />
             </label>
             <label>
-              <span>Required F, sliding</span>
+              <span data-aide="FminGlissement">Required F, sliding</span>
               <input type="text" inputmode="decimal" data-champ="FminGlissement" />
             </label>
             <label>
-              <span>Required F, bearing</span>
+              <span data-aide="FminPortance">Required F, bearing</span>
               <input type="text" inputmode="decimal" data-champ="FminPortance" />
             </label>
             <p class="note">
