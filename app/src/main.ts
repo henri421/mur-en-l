@@ -34,7 +34,7 @@ import { noteDuCalcul } from './note';
 import { textes } from './textes';
 import { blocEntrees, blocsResultat, messageDErreur, verdictsHtml, voletsHtml } from './vue';
 import './style.css';
-import { brancherAides } from 'aedificium-ui';
+import { brancherAides, brancherColonnes, langueCourante } from 'aedificium-ui';
 import { aide } from './aides';
 
 // La langue d'abord : tout rendu la lit (`index.html` ou `en/index.html`).
@@ -507,6 +507,25 @@ barre = brancherFeuilles({
 
 ecrireSaisie();
 recalculer();
+
+/**
+ * Colonnes redimensionnables (aedificium-ui) : la saisie et les resultats se partagent la largeur au
+ * gre de l'utilisateur, largeurs gardees dans ce navigateur, double-clic pour revenir
+ * aux largeurs par defaut. Seulement au-dessus de 60rem ; en dessous, la feuille de
+ * style empile les colonnes et rien n'est applique.
+ */
+const grille = document.querySelector('main');
+if (grille instanceof HTMLElement) {
+  brancherColonnes(grille, {
+    cle: 'mur-en-l',
+    minimums: [320, 400],
+    actifSi: '(min-width: 60.01rem)',
+    libelle:
+      langueCourante() === 'en'
+        ? 'Drag to resize the columns; double-click: default widths'
+        : 'Tirer pour redimensionner les colonnes ; double-clic : largeurs par défaut',
+  });
+}
 
 // Hors navigateur (tests), pas de service worker.
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
