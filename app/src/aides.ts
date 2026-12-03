@@ -73,6 +73,11 @@ const AIDES: Record<string, [string, string]> = {
   D: ['Profondeur de la base de la semelle sous le terrain devant le mur.', 'Depth of the underside of the base below the ground in front of the wall.'],
   qRd: ['Résistance de calcul en portance, par exemple tirée de l’outil Fondations superficielles.', 'Design bearing resistance, for example from the Shallow foundations tool.'],
   butee: ['Part de la butée de Rankine devant le patin, comptée sur la hauteur D. 0 par défaut : ce terrain peut être enlevé.', 'Share of the Rankine passive resistance in front of the toe, over the depth D. 0 by default: this ground may be removed.'],
+  // --- Charges en bande ---
+  'bande/nature': ['Nature de la charge : G pour une charge permanente, Q pour une charge variable.', 'Nature of the load: G for a permanent load, Q for a variable load.'],
+  'bande/q': ['Intensité de la charge répartie sur la bande, en kN/m².', 'Intensity of the load spread over the strip, in kN/m².'],
+  'bande/distance': ['Distance horizontale du parement arrière du voile au bord de la bande, en m. 0 : bande contre le voile.', 'Horizontal distance from the back face of the stem to the near edge of the strip, in m. 0: strip against the stem.'],
+  'bande/largeur': ['Largeur de la bande, en m. Ce qui repose sur le talon pèse sur lui, le reste pousse l’écran virtuel.', 'Width of the strip, in m. What lies on the heel weighs on it, the rest pushes on the virtual back plane.'],
   // --- Armatures ---
   fck: ['Résistance caractéristique en compression du béton, sur cylindre : 25 à 35 MPa pour un mur courant.', 'Characteristic cylinder compressive strength of concrete: 25 to 35 MPa for an ordinary wall.'],
   fyk: ['Limite d’élasticité caractéristique de l’acier, 500 MPa pour un B500.', 'Characteristic yield strength of the reinforcement, 500 MPa for B500.'],
